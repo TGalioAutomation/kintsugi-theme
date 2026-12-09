@@ -133,127 +133,10 @@ declare global {
     dragons.push(dragon);
   }
 
-  // Flowing 3D Gold Spine GLSL Ribbon (Sidebar <-> Editor Seam + 90° Status Bar Bend)
-  const spineUniforms = {
-    uTime: { value: 0 },
-    uCursorT: { value: 0.45 },
-    uBoost: { value: 1.0 },
-  };
-
-  const spineMat = new THREE.ShaderMaterial({
-    uniforms: spineUniforms,
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      uniform float uCursorT;
-      uniform float uBoost;
-      varying vec2 vUv;
-
-      void main() {
-        float flow = sin(vUv.x * 24.0 - uTime * 4.5) * 0.5 + 0.5;
-        float core = exp(-pow((vUv.y - 0.5) * 4.2, 2.0));
-        float bead = exp(-pow((vUv.x - uCursorT) * 14.0, 2.0));
-
-        vec3 gold = vec3(0.95, 0.75, 0.30);
-        vec3 hot = vec3(1.0, 0.96, 0.80);
-        vec3 col = mix(gold, hot, clamp(bead * 0.95 + flow * 0.25, 0.0, 1.0));
-        float alpha = clamp((0.22 + 0.16 * flow + bead * 0.78) * core * uBoost, 0.0, 1.0);
-        gl_FragColor = vec4(col, alpha);
-      }
-    `,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
-  });
-
-  const spineRibbonGeo = new THREE.BufferGeometry();
-  const spineRibbonMesh = new THREE.Mesh(spineRibbonGeo, spineMat);
-  spineRibbonMesh.frustumCulled = false;
-  scene.add(spineRibbonMesh);
-
-  let lastLayoutSig = '';
-  function rebuildSpineRibbon(spineX: number, topY: number, bottomY: number, rightX: number): void {
-    const sig = `${Math.round(spineX)}:${Math.round(topY)}:${Math.round(bottomY)}:${Math.round(rightX)}`;
-    if (sig === lastLayoutSig) return;
-    lastLayoutSig = sig;
-
-    const r = 14;
-    const pts: THREE.Vector3[] = [];
-    const verticalSteps = 22;
-    for (let i = 0; i <= verticalSteps; i++) {
-      const y = topY + 34 + ((bottomY - r - (topY + 34)) * i) / verticalSteps;
-      pts.push(screenToWorld(spineX, y, -2));
-    }
-    // 90-degree curved bend into Status Bar
-    for (let i = 1; i <= 6; i++) {
-      const a = Math.PI + (Math.PI * 0.5 * i) / 6;
-      const cx = spineX + r + Math.cos(a) * r;
-      const cy = bottomY - r - Math.sin(a) * r;
-      pts.push(screenToWorld(cx, cy, -2));
-    }
-    const horizSteps = 14;
-    for (let i = 1; i <= horizSteps; i++) {
-      const x = spineX + r + ((rightX - 18 - (spineX + r)) * i) / horizSteps;
-      pts.push(screenToWorld(x, bottomY, -2));
-    }
-
-    const halfW = 3.2;
-    const positions = new Float32Array(pts.length * 2 * 3);
-    const uvs = new Float32Array(pts.length * 2 * 2);
-    const indices: number[] = [];
-
-    for (let i = 0; i < pts.length; i++) {
-      const p = pts[i];
-      const prev = pts[Math.max(0, i - 1)];
-      const next = pts[Math.min(pts.length - 1, i + 1)];
-      const tx = next.x - prev.x;
-      const ty = next.y - prev.y;
-      const len = Math.hypot(tx, ty) || 1;
-      const nx = (-ty / len) * halfW;
-      const ny = (tx / len) * halfW;
-
-      const base = i * 6;
-      positions[base] = p.x - nx;
-      positions[base + 1] = p.y - ny;
-      positions[base + 2] = p.z;
-      positions[base + 3] = p.x + nx;
-      positions[base + 4] = p.y + ny;
-      positions[base + 5] = p.z;
-
-      const u = i / (pts.length - 1);
-      const uvBase = i * 4;
-      uvs[uvBase] = u;
-      uvs[uvBase + 1] = 0;
-      uvs[uvBase + 2] = u;
-      uvs[uvBase + 3] = 1;
-
-      if (i < pts.length - 1) {
-        const a = i * 2;
-        const b = a + 1;
-        const c = a + 2;
-        const d = a + 3;
-        indices.push(a, c, b, b, c, d);
-      }
-    }
-
-    spineRibbonGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    spineRibbonGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    spineRibbonGeo.setIndex(indices);
-  }
-
   let mouseX = width * 0.5;
   let mouseY = height * 0.5;
   let lastActivityAt = performance.now();
   let lastDomPoll = 0;
-  let smoothCursorT = 0.42;
-  let targetCursorT = 0.42;
   let typingHeat = 0;
 
   function getCaretWorldPos(): THREE.Vector3 {
@@ -310,7 +193,6 @@ declare global {
       renderer.setSize(width, height);
       updateCameraDist();
       replicaLayer.resize();
-      lastLayoutSig = '';
     },
     { passive: true }
   );
@@ -342,34 +224,6 @@ declare global {
     if (now - lastDomPoll < 160) return;
     lastDomPoll = now;
 
-    const editor = document.querySelector('.part.editor');
-    const statusbar = document.querySelector('.part.statusbar');
-    if (!editor) {
-      spineRibbonMesh.visible = false;
-      return;
-    }
-
-    const edRect = editor.getBoundingClientRect();
-    const stRect = statusbar ? statusbar.getBoundingClientRect() : null;
-    const spineX = edRect.left;
-    const topY = edRect.top;
-    const bottomY = stRect ? stRect.top : edRect.bottom;
-
-    spineRibbonMesh.visible = true;
-    rebuildSpineRibbon(spineX, topY, bottomY, edRect.right);
-
-    const cursorEl = editor.querySelector('.cursors-layer .cursor');
-    if (cursorEl) {
-      const cr = cursorEl.getBoundingClientRect();
-      if (cr.height > 2 && cr.top >= topY && cr.bottom <= bottomY) {
-        const yFrac = (cr.top + cr.height * 0.5 - topY) / Math.max(1, bottomY - topY);
-        targetCursorT = Math.max(0.02, Math.min(0.62, yFrac * 0.62));
-      }
-    }
-
-    const distToSpine = Math.abs(mouseX - spineX);
-    spineUniforms.uBoost.value = (distToSpine < 18 ? 1.85 : 1.0) + typingHeat * 0.45;
-
     // Discover all visible vertical sashes (including `class="monaco-sash mac vertical"`)
     const sashNodes = document.querySelectorAll('.monaco-sash.vertical:not(.disabled)');
     const discovered: SashBoundsWorld[] = [];
@@ -396,6 +250,7 @@ declare global {
         topY: topWorld.y,
         bottomY: bottomWorld.y,
         hovered: isHovered,
+        calmFactor: Math.max(0.32, 1 - typingHeat * 0.62),
       });
     }
 
@@ -460,9 +315,6 @@ declare global {
     }
 
     pollWorkbench(nowMs);
-    smoothCursorT += (targetCursorT - smoothCursorT) * 0.14;
-    spineUniforms.uTime.value = nowSec;
-    spineUniforms.uCursorT.value = smoothCursorT;
 
     // Update persistent 3D Guardian Dragons coiling around `.monaco-sash.vertical`
     for (let i = 0; i < sashDragons.length && i < activeSashes.length; i++) {

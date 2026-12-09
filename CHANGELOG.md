@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.0] - 2026-12-10
+
+### Improved — Deep Coding Focus Engine
+- **Razor-Sharp Surgical Focus Rail**: Eliminated double-glow blur stacking on the vertical divider; replaced with a single calm `1.1px` ambient rail that illuminates cleanly into a crisp `2px` 24K Focus Bracket with architectural caliper ticks strictly around your active scope/cursor zone.
+- **Zero-Glare Precision Gutter Icons**: Redesigned all 8 gutter SVGs (`molten-bead`, `fracture-node`, `spine-top/mid/bottom`, `weld-flash`, `gold-scar`) into sleek Swiss-architectural bars and micro-pointers — eliminating loud starburst glare on distant error lines while coding in deep focus.
+- **Deep Focus Dimming (`KINTSUGI: Toggle Deep Focus Dimming`)**: Softly dims code outside your active function/block (`kintsugi.focusMode.inactiveOpacity: 0.62`) so your working block pops with effortless tunnel vision, plus a calm `±2` line gutter focus anchor on top-level code.
+- **Flow-State Auto-Calm**: While actively typing, peripheral 3D Helical Sash Dragons smoothly ease down in brightness and speed so your eyes remain locked on your code, brightening back up when you pause or hover the sash.
+
 ## [1.3.0] - 2026-12-10
 
 ### Added

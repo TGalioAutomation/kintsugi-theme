@@ -62,6 +62,7 @@ export interface SashBoundsWorld {
   readonly topY: number;
   readonly bottomY: number;
   readonly hovered: boolean;
+  readonly calmFactor?: number;
 }
 
 /**
@@ -243,11 +244,12 @@ export class HelicalSashDragon3D {
   }
 
   public update(dt: number, nowSec: number, bounds: SashBoundsWorld, embers: EmberSystem3D): void {
-    const targetBoost = bounds.hovered ? 1.55 : 1.0;
+    const calm = bounds.hovered ? 1.0 : (bounds.calmFactor ?? 1.0);
+    const targetBoost = (bounds.hovered ? 1.55 : 0.88) * calm;
     this.smoothBoost += (targetBoost - this.smoothBoost) * Math.min(1, dt * 8);
 
-    // Patrol smoothly up & down the entire vertical sash height while coiling in 3D!
-    const travelSpeed = bounds.hovered ? 1.15 : 0.42;
+    // Patrol smoothly up & down the vertical sash; slows calmly during active typing focus
+    const travelSpeed = bounds.hovered ? 1.15 : 0.34 * Math.max(0.45, calm);
     this.arcProgress += dt * travelSpeed;
 
     const span = Math.max(80, Math.abs(bounds.topY - bounds.bottomY) - 70);

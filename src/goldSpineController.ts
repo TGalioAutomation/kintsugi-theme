@@ -4,6 +4,12 @@ import { findEnclosingScope, LineScope } from './scopeDetector';
 
 const MAX_LINES_FOR_BRACE_SCAN = 4000;
 
+export interface GoldSpineConfig {
+  readonly enabled: boolean;
+  readonly dimInactiveCode: boolean;
+  readonly inactiveOpacity: number;
+}
+
 export class GoldSpineController implements vscode.Disposable {
   private readonly topCapDecoration: vscode.TextEditorDecorationType;
   private readonly midSpineDecoration: vscode.TextEditorDecorationType;
@@ -13,9 +19,12 @@ export class GoldSpineController implements vscode.Disposable {
   private readonly elevatedTopBorderDecoration: vscode.TextEditorDecorationType;
   private readonly elevatedBodyDecoration: vscode.TextEditorDecorationType;
   private readonly elevatedBottomBorderDecoration: vscode.TextEditorDecorationType;
+  private inactiveDimDecoration: vscode.TextEditorDecorationType;
 
   private readonly disposables: vscode.Disposable[] = [];
   private enabled = true;
+  private dimInactiveCode = true;
+  private inactiveOpacity = 0.62;
   private activeTimer: NodeJS.Timeout | undefined;
 
   constructor(private readonly extensionPath: string) {
@@ -41,41 +50,43 @@ export class GoldSpineController implements vscode.Disposable {
       gutterIconSize: 'contain',
     });
 
-    // Molten 24K Gold Cursor Bead right on the active line
+    // Surgical 24K Focus Cursor Anchor on active line
     this.cursorBeadDecoration = vscode.window.createTextEditorDecorationType({
       gutterIconPath: vscode.Uri.file(path.join(gutterDir, 'molten-bead.svg')),
       gutterIconSize: 'contain',
       isWholeLine: true,
-      backgroundColor: 'rgba(246, 196, 83, 0.055)',
+      backgroundColor: 'rgba(246, 196, 83, 0.048)',
       borderWidth: '0 0 0 2px',
       borderStyle: 'solid',
-      borderColor: 'rgba(246, 196, 83, 0.85)',
+      borderColor: 'rgba(246, 196, 83, 0.88)',
     });
 
-    // 3D Optical Z-Elevation Obsidian Slab (top / body / bottom borders)
+    // Subtle 3D Elevated Obsidian Scope Slab
     this.elevatedTopBorderDecoration = vscode.window.createTextEditorDecorationType({
       isWholeLine: true,
-      backgroundColor: 'rgba(232, 190, 99, 0.032)',
+      backgroundColor: 'rgba(232, 190, 99, 0.025)',
       borderWidth: '1px 0 0 1px',
       borderStyle: 'solid',
-      borderColor: 'rgba(232, 190, 99, 0.20)',
+      borderColor: 'rgba(232, 190, 99, 0.21)',
     });
 
     this.elevatedBodyDecoration = vscode.window.createTextEditorDecorationType({
       isWholeLine: true,
-      backgroundColor: 'rgba(232, 190, 99, 0.026)',
+      backgroundColor: 'rgba(232, 190, 99, 0.020)',
       borderWidth: '0 0 0 1px',
       borderStyle: 'solid',
-      borderColor: 'rgba(232, 190, 99, 0.16)',
+      borderColor: 'rgba(232, 190, 99, 0.14)',
     });
 
     this.elevatedBottomBorderDecoration = vscode.window.createTextEditorDecorationType({
       isWholeLine: true,
-      backgroundColor: 'rgba(232, 190, 99, 0.032)',
+      backgroundColor: 'rgba(232, 190, 99, 0.025)',
       borderWidth: '0 0 1px 1px',
       borderStyle: 'solid',
-      borderColor: 'rgba(232, 190, 99, 0.20)',
+      borderColor: 'rgba(232, 190, 99, 0.22)',
     });
+
+    this.inactiveDimDecoration = this.createDimDecoration(this.inactiveOpacity);
 
     this.disposables.push(
       this.topCapDecoration,
@@ -89,11 +100,30 @@ export class GoldSpineController implements vscode.Disposable {
     );
   }
 
-  public setEnabled(enabled: boolean): void {
-    this.enabled = enabled;
-    if (!enabled) {
+  private createDimDecoration(opacity: number): vscode.TextEditorDecorationType {
+    const clamped = Math.max(0.25, Math.min(0.95, opacity));
+    return vscode.window.createTextEditorDecorationType({
+      opacity: clamped.toFixed(2),
+    });
+  }
+
+  public configure(config: GoldSpineConfig): void {
+    this.enabled = config.enabled;
+    this.dimInactiveCode = config.dimInactiveCode;
+
+    if (Math.abs(config.inactiveOpacity - this.inactiveOpacity) > 0.01) {
+      this.inactiveOpacity = config.inactiveOpacity;
+      this.clearDimAllEditors();
+      this.inactiveDimDecoration.dispose();
+      this.inactiveDimDecoration = this.createDimDecoration(this.inactiveOpacity);
+    }
+
+    if (!this.enabled) {
       this.clearAllEditors();
     } else {
+      if (!this.dimInactiveCode) {
+        this.clearDimAllEditors();
+      }
       this.scheduleRefresh(vscode.window.activeTextEditor);
     }
   }
@@ -104,7 +134,13 @@ export class GoldSpineController implements vscode.Disposable {
     }
     this.activeTimer = setTimeout(() => {
       void this.refreshEditor(editor);
-    }, 35);
+    }, 30);
+  }
+
+  private clearDimAllEditors(): void {
+    for (const editor of vscode.window.visibleTextEditors) {
+      editor.setDecorations(this.inactiveDimDecoration, []);
+    }
   }
 
   public clearEditor(editor: vscode.TextEditor): void {
@@ -116,6 +152,7 @@ export class GoldSpineController implements vscode.Disposable {
     editor.setDecorations(this.elevatedTopBorderDecoration, []);
     editor.setDecorations(this.elevatedBodyDecoration, []);
     editor.setDecorations(this.elevatedBottomBorderDecoration, []);
+    editor.setDecorations(this.inactiveDimDecoration, []);
   }
 
   public clearAllEditors(): void {
@@ -136,40 +173,40 @@ export class GoldSpineController implements vscode.Disposable {
     }
 
     const cursorLine = editor.selection.active.line;
-    const scope = await this.resolveActiveScope(doc, cursorLine);
+    const realScope = await this.resolveActiveScope(doc, cursorLine);
 
-    // Always place the Molten Cursor Bead on the active line
+    // Always place the surgical 24K Focus Pointer on the active line
     const cursorRange = [new vscode.Range(cursorLine, 0, cursorLine, 0)];
     editor.setDecorations(this.cursorBeadDecoration, cursorRange);
 
-    if (!scope || scope.endLine <= scope.startLine) {
-      editor.setDecorations(this.topCapDecoration, []);
-      editor.setDecorations(this.midSpineDecoration, []);
-      editor.setDecorations(this.bottomCapDecoration, []);
-      editor.setDecorations(this.singleScopeDecoration, []);
-      editor.setDecorations(this.elevatedTopBorderDecoration, []);
-      editor.setDecorations(this.elevatedBodyDecoration, []);
-      editor.setDecorations(this.elevatedBottomBorderDecoration, []);
-      return;
-    }
+    // If not inside a function/block, use a calm +-2 line reading window for the gutter focus clamp
+    const lastLine = Math.max(0, doc.lineCount - 1);
+    const visualScope: LineScope =
+      realScope && realScope.endLine > realScope.startLine
+        ? realScope
+        : {
+            startLine: Math.max(0, cursorLine - 2),
+            endLine: Math.min(lastLine, cursorLine + 2),
+          };
 
-    const { startLine, endLine } = scope;
+    const { startLine, endLine } = visualScope;
     const topRanges: vscode.Range[] = [];
     const midRanges: vscode.Range[] = [];
     const bottomRanges: vscode.Range[] = [];
     const bodyElevation: vscode.Range[] = [];
 
-    if (startLine !== cursorLine) {
-      topRanges.push(new vscode.Range(startLine, 0, startLine, 0));
-    }
-    if (endLine !== cursorLine) {
-      bottomRanges.push(new vscode.Range(endLine, 0, endLine, 0));
-    }
-
-    for (let line = startLine + 1; line < endLine; line++) {
-      if (line !== cursorLine) {
-        midRanges.push(new vscode.Range(line, 0, line, 0));
-        bodyElevation.push(new vscode.Range(line, 0, line, 0));
+    if (endLine > startLine) {
+      if (startLine !== cursorLine) {
+        topRanges.push(new vscode.Range(startLine, 0, startLine, 0));
+      }
+      if (endLine !== cursorLine) {
+        bottomRanges.push(new vscode.Range(endLine, 0, endLine, 0));
+      }
+      for (let line = startLine + 1; line < endLine; line++) {
+        if (line !== cursorLine) {
+          midRanges.push(new vscode.Range(line, 0, line, 0));
+          bodyElevation.push(new vscode.Range(line, 0, line, 0));
+        }
       }
     }
 
@@ -178,15 +215,40 @@ export class GoldSpineController implements vscode.Disposable {
     editor.setDecorations(this.bottomCapDecoration, bottomRanges);
     editor.setDecorations(this.singleScopeDecoration, []);
 
-    editor.setDecorations(
-      this.elevatedTopBorderDecoration,
-      [new vscode.Range(startLine, 0, startLine, 0)]
-    );
-    editor.setDecorations(this.elevatedBodyDecoration, bodyElevation);
-    editor.setDecorations(
-      this.elevatedBottomBorderDecoration,
-      [new vscode.Range(endLine, 0, endLine, 0)]
-    );
+    if (realScope && realScope.endLine > realScope.startLine) {
+      editor.setDecorations(
+        this.elevatedTopBorderDecoration,
+        [new vscode.Range(startLine, 0, startLine, 0)]
+      );
+      editor.setDecorations(this.elevatedBodyDecoration, bodyElevation);
+      editor.setDecorations(
+        this.elevatedBottomBorderDecoration,
+        [new vscode.Range(endLine, 0, endLine, 0)]
+      );
+
+      // Deep Focus Dimming: softly dim code outside the active function/block
+      if (this.dimInactiveCode) {
+        const dimRanges: vscode.Range[] = [];
+        if (startLine > 0) {
+          dimRanges.push(
+            new vscode.Range(0, 0, startLine - 1, doc.lineAt(startLine - 1).text.length)
+          );
+        }
+        if (endLine < lastLine) {
+          dimRanges.push(
+            new vscode.Range(endLine + 1, 0, lastLine, doc.lineAt(lastLine).text.length)
+          );
+        }
+        editor.setDecorations(this.inactiveDimDecoration, dimRanges);
+      } else {
+        editor.setDecorations(this.inactiveDimDecoration, []);
+      }
+    } else {
+      editor.setDecorations(this.elevatedTopBorderDecoration, []);
+      editor.setDecorations(this.elevatedBodyDecoration, []);
+      editor.setDecorations(this.elevatedBottomBorderDecoration, []);
+      editor.setDecorations(this.inactiveDimDecoration, []);
+    }
   }
 
   private async resolveActiveScope(
@@ -263,6 +325,7 @@ export class GoldSpineController implements vscode.Disposable {
     if (this.activeTimer) {
       clearTimeout(this.activeTimer);
     }
+    this.inactiveDimDecoration.dispose();
     for (const d of this.disposables) {
       d.dispose();
     }

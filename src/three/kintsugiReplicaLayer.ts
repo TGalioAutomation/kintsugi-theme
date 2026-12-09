@@ -447,39 +447,54 @@ export class KintsugiReplicaLayer {
     }
 
     // -----------------------------------------------------------------------
-    // 2. CONTINUOUS VERTICAL GOLD SPINE + 90° STATUS BAR CONDUIT
+    // 2. SURGICAL FOCUS RAIL (Quiet full-height rail + bright illuminated Focus Window)
     // -----------------------------------------------------------------------
-    const cornerR = 16;
+    const cornerR = 14;
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
 
-    // Outer molten halo
-    const spineGrad = ctx.createLinearGradient(spineX, topY, spineX, bottomY);
-    spineGrad.addColorStop(0, 'rgba(232, 190, 99, 0.22)');
-    spineGrad.addColorStop(0.5, `rgba(246, 196, 83, ${Math.min(0.95, 0.72 * boost)})`);
-    spineGrad.addColorStop(1, 'rgba(246, 196, 83, 0.65)');
-
-    ctx.strokeStyle = spineGrad;
-    ctx.lineWidth = 2.0;
-    ctx.shadowColor = 'rgba(246, 196, 83, 0.65)';
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    ctx.moveTo(spineX, topY - 12);
-    ctx.lineTo(spineX, bottomY - cornerR);
-    ctx.quadraticCurveTo(spineX, bottomY, spineX + cornerR, bottomY);
-    ctx.lineTo(edRight - 14, bottomY);
-    ctx.stroke();
-
-    // Razor-thin incandescent inner core thread
+    // Ultra-calm 1.1px ambient rail so peripheral vision stays noise-free
+    ctx.strokeStyle = 'rgba(232, 190, 99, 0.16)';
+    ctx.lineWidth = 1.1;
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(255, 244, 206, 0.58)';
-    ctx.lineWidth = 0.85;
     ctx.beginPath();
-    ctx.moveTo(spineX, topY - 12);
+    ctx.moveTo(spineX, topY - 10);
     ctx.lineTo(spineX, bottomY - cornerR);
     ctx.quadraticCurveTo(spineX, bottomY, spineX + cornerR, bottomY);
     ctx.lineTo(edRight - 14, bottomY);
     ctx.stroke();
+
+    // Illuminated razor-sharp 2px Focus Bracket directly aligned to active scope/cursor band
+    if (this.hasScope && this.smoothScopeBottom > this.smoothScopeTop) {
+      const fTop = Math.max(topY, this.smoothScopeTop);
+      const fBot = Math.min(bottomY - cornerR, this.smoothScopeBottom);
+      if (fBot > fTop + 4) {
+        const focusGrad = ctx.createLinearGradient(spineX, fTop, spineX, fBot);
+        focusGrad.addColorStop(0, 'rgba(232, 190, 99, 0.35)');
+        focusGrad.addColorStop(0.5, `rgba(255, 224, 130, ${Math.min(0.95, 0.85 * boost)})`);
+        focusGrad.addColorStop(1, 'rgba(232, 190, 99, 0.35)');
+
+        ctx.strokeStyle = focusGrad;
+        ctx.lineWidth = 2.0;
+        ctx.shadowColor = 'rgba(246, 196, 83, 0.52)';
+        ctx.shadowBlur = 6;
+        ctx.beginPath();
+        ctx.moveTo(spineX, fTop);
+        ctx.lineTo(spineX, fBot);
+        ctx.stroke();
+
+        // Precision architectural top & bottom focus caliper ticks
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(246, 196, 83, 0.72)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(spineX, fTop);
+        ctx.lineTo(spineX + 6, fTop);
+        ctx.moveTo(spineX, fBot);
+        ctx.lineTo(spineX + 6, fBot);
+        ctx.stroke();
+      }
+    }
 
     // -----------------------------------------------------------------------
     // 3. CURVED MOLTEN GOLD FEED: ACTIVE EXPLORER FILE -> GOLD SPINE
@@ -522,29 +537,30 @@ export class KintsugiReplicaLayer {
       const cy = this.smoothCursorY;
       const veinOriginX = Math.min(edRight - 180, Math.max(this.smoothCursorX + 42, spineX + 320));
 
-      // Incandescent star-flare on vertical Gold Spine at cursor Y
+      // Tight, surgical focus node on vertical rail at cursor Y (zero visual glare)
       this.drawFlareNode(
         ctx,
         spineX,
         cy,
-        24 * pulse,
-        'rgba(255, 252, 236, 1)',
-        'rgba(246, 196, 83, 0.78)',
+        12 * pulse,
+        'rgba(255, 250, 228, 0.95)',
+        'rgba(246, 196, 83, 0.55)',
         'rgba(232, 190, 99, 0)'
       );
 
-      // Horizontal molten thread from Gold Spine into the gutter/active line
-      const leadGrad = ctx.createLinearGradient(spineX, cy, spineX + 78, cy);
-      leadGrad.addColorStop(0, 'rgba(255, 248, 220, 0.98)');
-      leadGrad.addColorStop(0.55, 'rgba(246, 196, 83, 0.65)');
+      // Subtle precision focus thread into gutter (dims gently while actively typing)
+      const flowCalm = Math.max(0.45, 1 - typingHeat * 0.45);
+      const leadGrad = ctx.createLinearGradient(spineX, cy, spineX + 46, cy);
+      leadGrad.addColorStop(0, `rgba(255, 244, 206, ${(0.82 * flowCalm).toFixed(2)})`);
+      leadGrad.addColorStop(0.55, `rgba(246, 196, 83, ${(0.45 * flowCalm).toFixed(2)})`);
       leadGrad.addColorStop(1, 'rgba(232, 190, 99, 0)');
       ctx.strokeStyle = leadGrad;
-      ctx.lineWidth = 1.6;
-      ctx.shadowColor = 'rgba(246, 196, 83, 0.85)';
-      ctx.shadowBlur = 10;
+      ctx.lineWidth = 1.25;
+      ctx.shadowColor = 'rgba(246, 196, 83, 0.5)';
+      ctx.shadowBlur = 5;
       ctx.beginPath();
       ctx.moveTo(spineX, cy);
-      ctx.lineTo(spineX + 78, cy);
+      ctx.lineTo(spineX + 46, cy);
       ctx.stroke();
 
       // Molten weld bridge from right of cursor -> branching Kintsugi core node
@@ -608,34 +624,33 @@ export class KintsugiReplicaLayer {
     }
 
     // -----------------------------------------------------------------------
-    // 5. LIVE CINNABAR SEISMIC ERROR FRACTURES (Line 29 in reference)
+    // 5. SURGICAL CINNABAR ERROR MARKERS (Clean, zero-glare peripheral telemetry)
     // -----------------------------------------------------------------------
     for (let i = 0; i < errors.length; i++) {
       const err = errors[i];
 
-      // Burning crimson seismic node directly on vertical Gold Spine
+      // Tight, focused cinnabar marker on vertical rail (no loud starburst flare)
       this.drawFlareNode(
         ctx,
         spineX,
         err.y,
-        24 * pulse,
-        'rgba(255, 224, 218, 0.98)',
-        'rgba(242, 95, 76, 0.85)',
+        10,
+        'rgba(255, 196, 188, 0.92)',
+        'rgba(242, 95, 76, 0.65)',
         'rgba(242, 95, 76, 0)'
       );
 
-      // Horizontal crimson laser thread from Spine through gutter
-      const redLead = ctx.createLinearGradient(spineX, err.y, spineX + 76, err.y);
-      redLead.addColorStop(0, 'rgba(255, 190, 180, 0.98)');
-      redLead.addColorStop(0.6, 'rgba(242, 95, 76, 0.72)');
+      // Razor-thin crimson pointer tick
+      const redLead = ctx.createLinearGradient(spineX, err.y, spineX + 40, err.y);
+      redLead.addColorStop(0, 'rgba(242, 95, 76, 0.85)');
       redLead.addColorStop(1, 'rgba(242, 95, 76, 0)');
       ctx.strokeStyle = redLead;
-      ctx.lineWidth = 1.7;
-      ctx.shadowColor = 'rgba(242, 95, 76, 0.9)';
-      ctx.shadowBlur = 10;
+      ctx.lineWidth = 1.25;
+      ctx.shadowColor = 'rgba(242, 95, 76, 0.5)';
+      ctx.shadowBlur = 5;
       ctx.beginPath();
       ctx.moveTo(spineX, err.y);
-      ctx.lineTo(spineX + 76, err.y);
+      ctx.lineTo(spineX + 40, err.y);
       ctx.stroke();
 
       // Branching jagged crimson volcanic fracture shooting right from the error token

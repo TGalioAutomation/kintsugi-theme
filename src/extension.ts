@@ -34,13 +34,19 @@ export function activate(context: vscode.ExtensionContext): void {
     const themeGate = !onlyOnKintsugi || isKintsugiThemeActive();
 
     const spineEnabled = themeGate && cfg.get<boolean>('goldSpine.enabled', true);
+    const dimInactiveCode = themeGate && cfg.get<boolean>('focusMode.dimInactiveCode', true);
+    const inactiveOpacity = cfg.get<number>('focusMode.inactiveOpacity', 0.62);
     const fractureEnabled = themeGate && cfg.get<boolean>('fractureWeld.enabled', true);
     const dragonEnabled = themeGate && cfg.get<boolean>('dragon.enabled', true);
     const inlineTelemetry = cfg.get<boolean>('fractureWeld.inlineTelemetry', true);
     const scarDurationMinutes = cfg.get<number>('fractureWeld.scarDurationMinutes', 45);
     const showStatusBar = themeGate && cfg.get<boolean>('statusBar.enabled', true);
 
-    goldSpine.setEnabled(spineEnabled);
+    goldSpine.configure({
+      enabled: spineEnabled,
+      dimInactiveCode,
+      inactiveOpacity,
+    });
     goldenDragon.setEnabled(dragonEnabled);
     fractureWeld.configure({
       enabled: fractureEnabled,
@@ -148,6 +154,15 @@ export function activate(context: vscode.ExtensionContext): void {
       );
     }),
 
+    vscode.commands.registerCommand('kintsugi.toggleFocusDimming', async () => {
+      const cfg = vscode.workspace.getConfiguration('kintsugi');
+      const next = !cfg.get<boolean>('focusMode.dimInactiveCode', true);
+      await cfg.update('focusMode.dimInactiveCode', next, vscode.ConfigurationTarget.Global);
+      void vscode.window.showInformationMessage(
+        `KINTSUGI Deep Focus Dimming: ${next ? 'Enabled' : 'Disabled'}`
+      );
+    }),
+
     vscode.commands.registerCommand('kintsugi.toggleFractureWeld', async () => {
       const cfg = vscode.workspace.getConfiguration('kintsugi');
       const next = !cfg.get<boolean>('fractureWeld.enabled', true);
@@ -204,11 +219,17 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('kintsugi.openControlCenter', async () => {
       const cfg = vscode.workspace.getConfiguration('kintsugi');
       const spineOn = cfg.get<boolean>('goldSpine.enabled', true);
+      const focusDimOn = cfg.get<boolean>('focusMode.dimInactiveCode', true);
       const weldOn = cfg.get<boolean>('fractureWeld.enabled', true);
       const dragonOn = cfg.get<boolean>('dragon.enabled', true);
       const stats = fractureWeld.getStats();
 
       const picks: Array<vscode.QuickPickItem & { action: string }> = [
+        {
+          label: `$(eye) Deep Focus Dimming (Inactive Code): ${focusDimOn ? 'ON' : 'OFF'}`,
+          description: 'Softly dim lines outside active function for tunnel-vision focus',
+          action: 'toggleFocusDim',
+        },
         {
           label: '$(globe) Open 3D Dragon & Obsidian Forge (Three.js Live Stage)',
           description: 'Interactive 3D GLSL Voronoi Obsidian Monolith + 3D Golden Dragon',
@@ -269,6 +290,9 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!chosen) return;
 
       switch (chosen.action) {
+        case 'toggleFocusDim':
+          await vscode.commands.executeCommand('kintsugi.toggleFocusDimming');
+          break;
         case 'open3dForge':
           await vscode.commands.executeCommand('kintsugi.open3dForge');
           break;

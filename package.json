@@ -2,7 +2,7 @@
   "name": "kintsugi-theme",
   "displayName": "KINTSUGI — The Living Obsidian IDE",
   "description": "Errors fracture the stone. Fixes weld it in gold. A living volcanic-obsidian VS Code theme featuring The Gold Spine, 3D scope elevation, error fractures, molten 24K gold welds, and an opt-in full workbench Kintsugi shader overlay.",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "apexdev",
   "license": "MIT",
   "repository": {
@@ -64,6 +64,10 @@
         "title": "KINTSUGI: Toggle Gold Spine & 3D Scope Elevation"
       },
       {
+        "command": "kintsugi.toggleFocusDimming",
+        "title": "KINTSUGI: Toggle Deep Focus Dimming (Dim Inactive Code)"
+      },
+      {
         "command": "kintsugi.toggleFractureWeld",
         "title": "KINTSUGI: Toggle Error Fractures & Molten Gold Welds"
       },
@@ -103,7 +107,19 @@
         "kintsugi.goldSpine.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Enable The Gold Spine vertical scope clamp, 3D scope elevation tint, and molten cursor bead in the editor gutter."
+          "description": "Enable The Gold Spine vertical scope clamp, 3D scope elevation tint, and precision focus pointer in the editor gutter."
+        },
+        "kintsugi.focusMode.dimInactiveCode": {
+          "type": "boolean",
+          "default": true,
+          "description": "Softly dim code outside the active function or block so your active scope stands out with zero distraction."
+        },
+        "kintsugi.focusMode.inactiveOpacity": {
+          "type": "number",
+          "default": 0.62,
+          "minimum": 0.25,
+          "maximum": 0.95,
+          "description": "Opacity applied to inactive code outside the active scope when Deep Focus Dimming is enabled."
         },
         "kintsugi.fractureWeld.enabled": {
           "type": "boolean",
