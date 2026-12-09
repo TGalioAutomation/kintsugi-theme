@@ -3,6 +3,7 @@ import { EmberSystem3D, GoldenDragon3D } from './dragon3d';
 import { HelicalSashDragon3D, SashBoundsWorld } from './sashDragon3d';
 import { HorizontalSashBoundsWorld, HorizontalSashWave3D } from './horizontalSash3d';
 import { ForgeShockwaveSystem3D } from './forgeShockwave3d';
+import { KintsugiReplicaLayer } from './kintsugiReplicaLayer';
 
 declare global {
   interface Window {
@@ -38,6 +39,9 @@ declare global {
   const canvas = renderer.domElement;
   canvas.id = 'kintsugi-surface-canvas';
   document.body.appendChild(canvas);
+
+  // High-DPI exact Kintsugi visual replica layer (Spine + Explorer Feed + 3D Scope Card + Veins + Error Fractures)
+  const replicaLayer = new KintsugiReplicaLayer();
 
   const scene = new THREE.Scene();
 
@@ -305,6 +309,7 @@ declare global {
       height = window.innerHeight;
       renderer.setSize(width, height);
       updateCameraDist();
+      replicaLayer.resize();
       lastLayoutSig = '';
     },
     { passive: true }
@@ -477,6 +482,9 @@ declare global {
         dragons.splice(i, 1);
       }
     }
+
+    // Render pixel-exact Kintsugi Gold Spine, Active Explorer Feed, 3D Scope Card, 24K Veins & Cinnabar Fractures
+    replicaLayer.render(nowMs, mouseX, mouseY, typingHeat);
 
     shockwaves.update(dt, nowSec);
     embers.update(dt);

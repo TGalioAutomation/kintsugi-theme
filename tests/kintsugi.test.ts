@@ -90,11 +90,13 @@ describe('Golden Dragon SVG assets', () => {
     expect(crest).toContain('<svg');
   });
 
-  it('bundles Three.js 3D overlay targeting both vertical and horizontal monaco-sash dividers', () => {
+  it('bundles Three.js 3D overlay with exact Kintsugi replica layer and sash targets', () => {
     const bundlePath = path.resolve(process.cwd(), 'overlay', 'kintsugi-3d-overlay.js');
     const code = fs.readFileSync(bundlePath, 'utf8');
     expect(code).toContain('.monaco-sash.vertical');
     expect(code).toContain('.monaco-sash.horizontal');
+    expect(code).toContain('kintsugi-replica-canvas');
+    expect(code).toContain('.squiggly-error');
     expect(code).toContain('keydown');
   });
 });

@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.3.0] - 2026-12-10
+
+### Added
+- **Pixel-Exact Living Obsidian Replica Layer (`KintsugiReplicaLayer`)**: Replicates the flagship KINTSUGI concept artwork live inside VS Code / Antigravity:
+  - **Active Explorer File → Gold Spine Curved Merge**: Selected file row illuminates with a left 24K gold bar and streams a curved molten-gold junction smoothly into the vertical Gold Spine.
+  - **Floating 3D Elevated Obsidian Scope Card**: Dynamically wraps the active function/block in a rounded frosted obsidian glass frame with drop-shadow elevation and a glowing 2px left gold clamp.
+  - **Molten Line Injection + Right-Side Branching 24K Kintsugi Veins**: Incandescent flare node on the vertical Gold Spine at cursor Y feeds a horizontal molten thread across the active line into multi-level organic branching 24K gold ceramic veins across the right obsidian canvas (reacting to mouse specular light).
+  - **Live Cinnabar Seismic Error Fractures**: Visible `.squiggly-error` markers ignite a crimson flare node on the vertical Gold Spine, shoot a horizontal red lead through the line number, and fracture the right obsidian canvas with jagged glowing cinnabar cracks.
+  - **90° Gold Spine → Status Bar Conduit**: Continuous molten gold artery bending smoothly around the bottom-left corner into the Status Bar horizon.
+
 ## [1.2.0] - 2026-12-10
 
 ### Added

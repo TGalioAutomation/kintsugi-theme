@@ -2,7 +2,7 @@
   "name": "kintsugi-theme",
   "displayName": "KINTSUGI — The Living Obsidian IDE",
   "description": "Errors fracture the stone. Fixes weld it in gold. A living volcanic-obsidian VS Code theme featuring The Gold Spine, 3D scope elevation, error fractures, molten 24K gold welds, and an opt-in full workbench Kintsugi shader overlay.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "apexdev",
   "license": "MIT",
   "repository": {
