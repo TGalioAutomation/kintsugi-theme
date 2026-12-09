@@ -3,6 +3,7 @@ import { EmberSystem3D, GoldenDragon3D } from './dragon3d';
 import { HelicalSashDragon3D } from './sashDragon3d';
 import { HorizontalSashWave3D } from './horizontalSash3d';
 import { ForgeShockwaveSystem3D } from './forgeShockwave3d';
+import { buildElementalPalette, LiveElementalPalette } from './liveThemePalette';
 
 const MONOLITH_VERTEX = /* glsl */ `
   varying vec2 vUv;
@@ -18,12 +19,16 @@ const MONOLITH_VERTEX = /* glsl */ `
   }
 `;
 
-// Real-time GLSL Voronoi Kintsugi Fracture + Molten 24K Gold Weld + Specular Obsidian Shader
+// Real-time GLSL Voronoi Kintsugi Fracture + Elemental Molten Weld + Specular Monolith Shader
 const MONOLITH_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uFracture;
   uniform float uWeld;
   uniform vec2 uMouse;
+  uniform vec3 uColorMain;
+  uniform vec3 uColorHot;
+  uniform vec3 uColorError;
+  uniform float uIsLight;
   varying vec2 vUv;
   varying vec3 vNormal;
   varying vec3 vWorldPos;
@@ -67,11 +72,11 @@ const MONOLITH_FRAGMENT = /* glsl */ `
   }
 
   void main() {
-    // Matte obsidian micro-grain base
     float grain = fract(sin(dot(vUv * 420.0, vec2(12.9898, 78.233))) * 43758.5453) * 0.025;
-    vec3 obsidian = vec3(0.045, 0.052, 0.068) + grain;
+    vec3 darkStone = vec3(0.045, 0.052, 0.068) + grain;
+    vec3 lightPaper = vec3(0.92, 0.89, 0.84) - grain * 0.8;
+    vec3 baseSurface = mix(darkStone, lightPaper, uIsLight);
 
-    // Directional mouse specular light across volcanic stone
     vec3 lightPos = vec3(uMouse.x * 260.0, uMouse.y * 160.0, 170.0);
     vec3 L = normalize(lightPos - vWorldPos);
     vec3 V = normalize(vec3(0.0, 0.0, 420.0) - vWorldPos);
@@ -79,40 +84,34 @@ const MONOLITH_FRAGMENT = /* glsl */ `
     float diff = max(dot(vNormal, L), 0.0);
     float spec = pow(max(dot(vNormal, H), 0.0), 36.0);
 
-    vec3 col = obsidian * (0.65 + 0.55 * diff) + vec3(0.24, 0.21, 0.16) * spec * 0.45;
+    vec3 col = baseSurface * (0.72 + 0.35 * diff) + mix(vec3(0.24, 0.21, 0.16), vec3(0.12, 0.10, 0.08), uIsLight) * spec * 0.45;
 
-    // Multi-scale organic Voronoi crack field
     vec2 warped = vUv * vec2(5.2, 3.2) + vec2(sin(vUv.y * 6.0) * 0.12, cos(vUv.x * 5.0) * 0.12);
     float edge1 = voronoiEdge(warped);
     float edge2 = voronoiEdge(warped * 2.1 + 1.7);
     float crackLine = smoothstep(0.048, 0.006, edge1) + 0.45 * smoothstep(0.032, 0.004, edge2);
     float crackGlow = smoothstep(0.16, 0.0, edge1);
 
-    // Vertical Gold Spine artery on left edge of the monolith (vUv.x ~ 0.08)
     float spineCore = exp(-pow((vUv.x - 0.08) * 58.0, 2.0));
     float spineHalo = exp(-pow((vUv.x - 0.08) * 14.0, 2.0));
     float spineFlow = 0.72 + 0.28 * sin(vUv.y * 22.0 - uTime * 4.2);
 
-    // Molten 24K gold weld wave radiating outward from The Gold Spine
     float weldWave = smoothstep(uWeld * 1.35 + 0.05, uWeld * 1.35 - 0.28, vUv.x);
-    vec3 gold24k = vec3(0.97, 0.77, 0.32);
-    vec3 goldHot = vec3(1.0, 0.96, 0.78);
-    vec3 cinnabar = vec3(0.95, 0.34, 0.25);
-
-    // Cracks glow cinnabar when fractured, then flood with incandescent 24K liquid gold when welded
-    vec3 crackColor = mix(cinnabar * (1.2 + 0.35 * sin(uTime * 5.0)), mix(gold24k, goldHot, spec * 1.5 + 0.25), weldWave);
+    vec3 crackColor = mix(uColorError * (1.15 + 0.3 * sin(uTime * 5.0)), mix(uColorMain, uColorHot, spec * 1.4 + 0.2), weldWave);
     float crackIntensity = clamp(max(uFracture, uWeld * 0.92), 0.18, 1.0);
 
-    col += crackColor * crackLine * (1.35 * crackIntensity);
-    col += crackColor * crackGlow * (0.28 * crackIntensity);
+    if (uIsLight > 0.5) {
+      col = mix(col, crackColor, clamp(crackLine * 0.85 * crackIntensity, 0.0, 0.95));
+      col = mix(col, uColorMain, clamp((spineCore * 0.95 + spineHalo * 0.2) * spineFlow, 0.0, 0.95));
+    } else {
+      col += crackColor * crackLine * (1.35 * crackIntensity);
+      col += crackColor * crackGlow * (0.28 * crackIntensity);
+      col += mix(uColorMain, uColorHot, spineCore) * (spineCore * 1.25 + spineHalo * 0.32) * spineFlow;
+    }
 
-    // Composite The Gold Spine conduit
-    col += mix(gold24k, goldHot, spineCore) * (spineCore * 1.25 + spineHalo * 0.32) * spineFlow;
-
-    // Subtle metallic bevel rim around slab
     float rimX = smoothstep(0.46, 0.5, abs(vUv.x - 0.5));
     float rimY = smoothstep(0.45, 0.5, abs(vUv.y - 0.5));
-    col += gold24k * max(rimX, rimY) * 0.22;
+    col = mix(col, uColorMain, max(rimX, rimY) * 0.28);
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -140,12 +139,17 @@ const MONOLITH_FRAGMENT = /* glsl */ `
   const camera = new THREE.PerspectiveCamera(46, width / Math.max(1, height), 1, 2200);
   camera.position.set(0, 0, 440);
 
-  // 3D Sculpted Volcanic Obsidian Monolith Slab
+  // 3D Sculpted Volcanic Obsidian / Washi Monolith Slab
+  let activePalette: LiveElementalPalette = buildElementalPalette('#F6C453', '#F26655', false);
   const slabUniforms = {
     uTime: { value: 0 },
     uFracture: { value: 0.35 },
     uWeld: { value: 1.0 },
     uMouse: { value: new THREE.Vector2(0, 0) },
+    uColorMain: { value: activePalette.accent.clone() },
+    uColorHot: { value: activePalette.accentHot.clone() },
+    uColorError: { value: activePalette.error.clone() },
+    uIsLight: { value: 0.0 },
   };
 
   const slabGeo = new THREE.BoxGeometry(460, 270, 18, 1, 1, 1);
@@ -191,9 +195,46 @@ const MONOLITH_FRAGMENT = /* glsl */ `
       scale: 0.85,
       durationSec: 3.1,
       directionX: origin.x > 60 ? -1 : 1,
+      colorMain: activePalette.accent,
+      colorDeep: activePalette.accentDeep,
+      colorHot: activePalette.accentHot,
+      isLight: activePalette.isLight,
     });
     scene.add(dragon.group);
     dragons.push(dragon);
+  }
+
+  function applyThemePalette(msg: {
+    name?: string;
+    element?: string;
+    accent?: string;
+    accentBright?: string;
+    error?: string;
+    isLight?: boolean;
+  }): void {
+    activePalette = buildElementalPalette(
+      msg.accentBright ?? msg.accent ?? '#F6C453',
+      msg.error ?? '#F26655',
+      Boolean(msg.isLight)
+    );
+    (slabUniforms.uColorMain.value as THREE.Color).copy(activePalette.accent);
+    (slabUniforms.uColorHot.value as THREE.Color).copy(activePalette.accentHot);
+    (slabUniforms.uColorError.value as THREE.Color).copy(activePalette.error);
+    slabUniforms.uIsLight.value = activePalette.isLight ? 1.0 : 0.0;
+
+    renderer.setClearColor(activePalette.isLight ? 0xebe5d8 : 0x050608, 1);
+    embers.setColors(activePalette.accent, activePalette.accentHot, activePalette.isLight);
+    spineGuardian.setPalette(activePalette);
+    horizonWave.setPalette(activePalette);
+
+    const titleEl = document.querySelector('.brand-title') as HTMLElement | null;
+    if (titleEl && msg.name) {
+      titleEl.textContent = `${msg.name.toUpperCase()} · THREE.JS 3D FORGE`;
+      titleEl.style.color = msg.accentBright ?? '#F6C453';
+    }
+    if (msg.element) {
+      setStatus(`✦ ${msg.element} — Click monolith to summon 3D Elemental Dragon`);
+    }
   }
 
   function triggerFracture(): void {
@@ -236,7 +277,7 @@ const MONOLITH_FRAGMENT = /* glsl */ `
 
   function triggerSaveSeal(): void {
     const center = new THREE.Vector3(0, 0, 22);
-    shockwaves.trigger(center, { radius: 240, isSaveSeal: true });
+    shockwaves.trigger(center, { radius: 240, isSaveSeal: true, palette: activePalette });
     embers.burst(center, 46, 3.4);
     setStatus('✦ FORGE SAVE SEAL IGNITED — 3D Sacred Kintsugi Shockwave');
   }
@@ -252,11 +293,23 @@ const MONOLITH_FRAGMENT = /* glsl */ `
 
   // Live Sync Messages from VS Code Extension Host!
   window.addEventListener('message', (event) => {
-    const msg = event.data as { type?: string } | undefined;
+    const msg = event.data as
+      | {
+          type?: string;
+          name?: string;
+          element?: string;
+          accent?: string;
+          accentBright?: string;
+          error?: string;
+          isLight?: boolean;
+        }
+      | undefined;
     if (!msg?.type) return;
-    if (msg.type === 'dragon') {
+    if (msg.type === 'theme') {
+      applyThemePalette(msg);
+    } else if (msg.type === 'dragon') {
       summonDragon();
-      setStatus('🐉 EDITOR CLICK SYNC — 3D Golden Dragon summoned');
+      setStatus('🐉 EDITOR CLICK SYNC — 3D Elemental Dragon summoned');
     } else if (msg.type === 'save') {
       triggerSaveSeal();
     } else if (msg.type === 'fracture') {

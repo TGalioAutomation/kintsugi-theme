@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { EmberSystem3D } from './dragon3d';
+import { LiveElementalPalette } from './liveThemePalette';
 
 const HORIZ_RIBBON_SEGMENTS = 48;
 
@@ -15,28 +16,24 @@ const HORIZ_BEAM_FRAG = /* glsl */ `
   uniform float uTime;
   uniform float uBoost;
   uniform float uPulseX;
+  uniform vec3 uColorDeep;
+  uniform vec3 uColorMain;
+  uniform vec3 uColorHot;
   varying vec2 vUv;
 
   void main() {
-    // Traveling twin molten plasma waves gliding horizontally across the sash
     float waveA = sin(vUv.x * 18.0 - uTime * 3.8) * 0.5 + 0.5;
     float waveB = sin(vUv.x * 31.0 + uTime * 5.2) * 0.5 + 0.5;
     float plasma = 0.45 + 0.55 * (waveA * 0.65 + waveB * 0.35);
 
-    // Sweeping incandescent comet head traveling along the horizontal divider
     float cometA = exp(-pow((vUv.x - uPulseX) * 11.0, 2.0));
     float cometB = exp(-pow((vUv.x - (1.0 - uPulseX)) * 14.0, 2.0)) * 0.65;
 
-    // Razor-sharp horizontal core tapering cleanly at both ends
     float coreY = exp(-pow((vUv.y - 0.5) * 4.8, 2.0));
     float edgeFade = smoothstep(0.0, 0.06, vUv.x) * smoothstep(1.0, 0.94, vUv.x);
 
-    vec3 antiqueGold = vec3(0.78, 0.52, 0.16);
-    vec3 moltenGold = vec3(0.98, 0.78, 0.32);
-    vec3 whiteHot = vec3(1.0, 0.96, 0.84);
-
-    vec3 col = mix(antiqueGold, moltenGold, plasma);
-    col = mix(col, whiteHot, clamp(cometA * 0.95 + cometB * 0.65, 0.0, 1.0));
+    vec3 col = mix(uColorDeep, uColorMain, plasma);
+    col = mix(col, uColorHot, clamp(cometA * 0.95 + cometB * 0.65, 0.0, 1.0));
 
     float alpha = clamp((0.18 + plasma * 0.20 + cometA * 0.75 + cometB * 0.45) * coreY * edgeFade * uBoost, 0.0, 1.0);
     gl_FragColor = vec4(col, alpha);
@@ -56,6 +53,8 @@ const HORIZ_SERPENT_VERT = /* glsl */ `
 const HORIZ_SERPENT_FRAG = /* glsl */ `
   uniform float uTime;
   uniform float uBoost;
+  uniform vec3 uColorMain;
+  uniform vec3 uColorHot;
   varying vec2 vUv;
   varying float vDepth;
 
@@ -67,9 +66,7 @@ const HORIZ_SERPENT_FRAG = /* glsl */ `
     float tailFade = smoothstep(1.0, 0.72, vUv.x);
     float shimmer = 0.7 + 0.3 * sin(vUv.x * 42.0 - uTime * 9.0);
 
-    vec3 gold = vec3(0.98, 0.78, 0.32);
-    vec3 hot = vec3(1.0, 0.96, 0.82);
-    vec3 col = mix(gold, hot, clamp(headHot * 0.9 + shimmer * 0.25, 0.0, 1.0)) * depthShade * uBoost;
+    vec3 col = mix(uColorMain, uColorHot, clamp(headHot * 0.9 + shimmer * 0.25, 0.0, 1.0)) * depthShade * uBoost;
 
     float alpha = clamp((0.55 + headHot * 0.45) * core * tailFade * depthShade * min(1.35, uBoost), 0.0, 1.0);
     gl_FragColor = vec4(col, alpha);
@@ -113,6 +110,9 @@ export class HorizontalSashWave3D {
         uTime: { value: 0 },
         uBoost: { value: 1.0 },
         uPulseX: { value: 0.5 },
+        uColorDeep: { value: new THREE.Color('#B5791E') },
+        uColorMain: { value: new THREE.Color('#F6C453') },
+        uColorHot: { value: new THREE.Color('#FFF6CC') },
       },
       transparent: true,
       depthWrite: false,
@@ -157,6 +157,8 @@ export class HorizontalSashWave3D {
       uniforms: {
         uTime: { value: 0 },
         uBoost: { value: 1.0 },
+        uColorMain: { value: new THREE.Color('#F6C453') },
+        uColorHot: { value: new THREE.Color('#FFF6CC') },
       },
       transparent: true,
       depthWrite: false,
@@ -166,6 +168,18 @@ export class HorizontalSashWave3D {
     this.serpentMesh = new THREE.Mesh(this.serpentGeo, this.serpentMat);
     this.serpentMesh.frustumCulled = false;
     this.group.add(this.serpentMesh);
+  }
+
+  public setPalette(palette: LiveElementalPalette): void {
+    const blending = palette.isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
+    (this.beamMat.uniforms.uColorDeep.value as THREE.Color).copy(palette.accentDeep);
+    (this.beamMat.uniforms.uColorMain.value as THREE.Color).copy(palette.accent);
+    (this.beamMat.uniforms.uColorHot.value as THREE.Color).copy(palette.accentHot);
+    this.beamMat.blending = blending;
+
+    (this.serpentMat.uniforms.uColorMain.value as THREE.Color).copy(palette.accent);
+    (this.serpentMat.uniforms.uColorHot.value as THREE.Color).copy(palette.accentHot);
+    this.serpentMat.blending = blending;
   }
 
   public update(

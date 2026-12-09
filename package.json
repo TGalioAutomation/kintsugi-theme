@@ -1,8 +1,8 @@
 {
   "name": "kintsugi-theme",
-  "displayName": "KINTSUGI — The Living Obsidian IDE",
-  "description": "Errors fracture the stone. Fixes weld it in gold. A living volcanic-obsidian VS Code theme featuring The Gold Spine, 3D scope elevation, error fractures, molten 24K gold welds, and an opt-in full workbench Kintsugi shader overlay.",
-  "version": "1.4.0",
+  "displayName": "KINTSUGI — The Living Obsidian IDE (13 Themes + 3D Engine)",
+  "description": "Errors fracture the stone. Fixes weld it in gold. 13 WCAG-audited living VS Code themes (12 Dark + 1 Daylight Washi Light) with live-morphing Three.js 3D Dragons, Focus Rail, Deep Focus Dimming, Horizontal Horizon Waves, and Sacred Save Seals.",
+  "version": "2.0.0",
   "publisher": "apexdev",
   "license": "MIT",
   "repository": {
@@ -48,6 +48,56 @@
         "label": "KINTSUGI Kiln",
         "uiTheme": "vs-dark",
         "path": "./themes/kintsugi-kiln-color-theme.json"
+      },
+      {
+        "label": "KINTSUGI Vermilion",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kintsugi-vermilion-color-theme.json"
+      },
+      {
+        "label": "KINTSUGI Jade",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kintsugi-jade-color-theme.json"
+      },
+      {
+        "label": "KINTSUGI Abyssal",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kintsugi-abyssal-color-theme.json"
+      },
+      {
+        "label": "KINTSUGI Sakuragi",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kintsugi-sakuragi-color-theme.json"
+      },
+      {
+        "label": "KINTSUGI Telemetry",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kintsugi-telemetry-color-theme.json"
+      },
+      {
+        "label": "KINTSUGI Amethyst",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kintsugi-amethyst-color-theme.json"
+      },
+      {
+        "label": "KINTSUGI Glacier",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kintsugi-glacier-color-theme.json"
+      },
+      {
+        "label": "KINTSUGI Copper",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kintsugi-copper-color-theme.json"
+      },
+      {
+        "label": "KINTSUGI Sumi-e",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kintsugi-sumie-color-theme.json"
+      },
+      {
+        "label": "KINTSUGI Washi (Light)",
+        "uiTheme": "vs",
+        "path": "./themes/kintsugi-washi-color-theme.json"
       }
     ],
     "commands": [

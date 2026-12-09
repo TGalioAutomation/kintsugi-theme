@@ -1,15 +1,23 @@
 import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { KintsugiThemeProfile } from './themeRegistry';
 
 export class ForgeWebviewPanel implements vscode.Disposable {
   private panel: vscode.WebviewPanel | undefined;
+  private lastTheme: KintsugiThemeProfile | undefined;
 
   constructor(private readonly extensionPath: string) {}
 
-  public open(): void {
+  public open(initialTheme?: KintsugiThemeProfile): void {
+    if (initialTheme) {
+      this.lastTheme = initialTheme;
+    }
     if (this.panel) {
       this.panel.reveal(vscode.ViewColumn.Beside);
+      if (this.lastTheme) {
+        this.notifyTheme(this.lastTheme);
+      }
       return;
     }
 
@@ -30,8 +38,27 @@ export class ForgeWebviewPanel implements vscode.Disposable {
     const nonce = crypto.randomBytes(16).toString('hex');
 
     this.panel.webview.html = this.buildHtml(this.panel.webview.cspSource, scriptUri.toString(), nonce);
+    if (this.lastTheme) {
+      setTimeout(() => {
+        if (this.lastTheme) this.notifyTheme(this.lastTheme);
+      }, 250);
+    }
     this.panel.onDidDispose(() => {
       this.panel = undefined;
+    });
+  }
+
+  public notifyTheme(profile: KintsugiThemeProfile): void {
+    this.lastTheme = profile;
+    if (!this.panel) return;
+    void this.panel.webview.postMessage({
+      type: 'theme',
+      name: profile.label,
+      element: profile.element,
+      accent: profile.accent,
+      accentBright: profile.accentBright,
+      error: profile.error,
+      isLight: profile.isLight,
     });
   }
 

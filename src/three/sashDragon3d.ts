@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { EmberSystem3D } from './dragon3d';
+import { LiveElementalPalette } from './liveThemePalette';
 
 const SASH_SPINE_SEGMENTS = 40;
 const SASH_RADIAL_SEGMENTS = 8;
@@ -24,6 +25,9 @@ const HELIX_DRAGON_FRAG = /* glsl */ `
   uniform float uTime;
   uniform float uBoost;
   uniform float uRadius;
+  uniform vec3 uColorDeep;
+  uniform vec3 uColorMain;
+  uniform vec3 uColorHot;
   varying vec3 vNormal;
   varying vec3 vViewPos;
   varying vec2 vUv;
@@ -39,16 +43,12 @@ const HELIX_DRAGON_FRAG = /* glsl */ `
     float frontWrap = smoothstep(-uRadius * 1.15, uRadius * 0.9, vDepth);
     float depthShade = mix(0.28, 1.0, frontWrap);
 
-    // Flowing molten gold dragon scales along the coiled body
+    // Flowing molten elemental dragon scales along the coiled body
     float scales = sin(vUv.x * 54.0 - uTime * 7.5) * 0.5 + 0.5;
     float shimmer = 0.62 + 0.38 * scales;
 
-    vec3 antiqueGold = vec3(0.72, 0.46, 0.12);
-    vec3 molten24k = vec3(0.98, 0.78, 0.30);
-    vec3 hotCore = vec3(1.0, 0.96, 0.82);
-
-    vec3 col = mix(antiqueGold, molten24k, shimmer);
-    col = mix(col, hotCore, clamp(fresnel * 1.1 + pow(1.0 - vUv.x, 2.8) * 0.45, 0.0, 1.0));
+    vec3 col = mix(uColorDeep, uColorMain, shimmer);
+    col = mix(col, uColorHot, clamp(fresnel * 1.1 + pow(1.0 - vUv.x, 2.8) * 0.45, 0.0, 1.0));
     col *= depthShade * uBoost;
 
     float tailFade = smoothstep(1.0, 0.78, vUv.x);
@@ -145,6 +145,9 @@ export class HelicalSashDragon3D {
         uTime: { value: 0 },
         uBoost: { value: 1.0 },
         uRadius: { value: this.baseRadius },
+        uColorDeep: { value: new THREE.Color('#B5791E') },
+        uColorMain: { value: new THREE.Color('#F6C453') },
+        uColorHot: { value: new THREE.Color('#FFF6CC') },
       },
       transparent: true,
       depthWrite: false,
@@ -241,6 +244,33 @@ export class HelicalSashDragon3D {
       depthWrite: false,
     });
     return new THREE.Line(geo, mat);
+  }
+
+  public setPalette(palette: LiveElementalPalette): void {
+    const blending = palette.isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
+    (this.bodyMat.uniforms.uColorDeep.value as THREE.Color).copy(palette.accentDeep);
+    (this.bodyMat.uniforms.uColorMain.value as THREE.Color).copy(palette.accent);
+    (this.bodyMat.uniforms.uColorHot.value as THREE.Color).copy(palette.accentHot);
+    this.bodyMat.blending = blending;
+
+    const crestMat = this.crestLine.material as THREE.LineBasicMaterial;
+    crestMat.color.copy(palette.accent);
+    crestMat.blending = blending;
+
+    (this.whiskerL.material as THREE.LineBasicMaterial).color.copy(palette.accent);
+    (this.whiskerL.material as THREE.LineBasicMaterial).blending = blending;
+    (this.whiskerR.material as THREE.LineBasicMaterial).color.copy(palette.accent);
+    (this.whiskerR.material as THREE.LineBasicMaterial).blending = blending;
+
+    this.headGroup.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        const m = obj.material as THREE.MeshBasicMaterial;
+        m.blending = blending;
+        if (m.color.getHex() !== 0xffffff) {
+          m.color.copy(palette.accentHot);
+        }
+      }
+    });
   }
 
   public update(dt: number, nowSec: number, bounds: SashBoundsWorld, embers: EmberSystem3D): void {

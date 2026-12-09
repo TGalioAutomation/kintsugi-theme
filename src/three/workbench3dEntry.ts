@@ -4,6 +4,7 @@ import { HelicalSashDragon3D, SashBoundsWorld } from './sashDragon3d';
 import { HorizontalSashBoundsWorld, HorizontalSashWave3D } from './horizontalSash3d';
 import { ForgeShockwaveSystem3D } from './forgeShockwave3d';
 import { KintsugiReplicaLayer } from './kintsugiReplicaLayer';
+import { LiveElementalPalette, sampleWorkbenchPalette } from './liveThemePalette';
 
 declare global {
   interface Window {
@@ -62,7 +63,9 @@ declare global {
   }
 
   // 3D Molten Ember Particle System & 3D Kintsugi Save Shockwaves
+  let activePalette: LiveElementalPalette = sampleWorkbenchPalette();
   const embers = new EmberSystem3D();
+  embers.setColors(activePalette.accent, activePalette.accentHot, activePalette.isLight);
   scene.add(embers.points);
   const shockwaves = new ForgeShockwaveSystem3D();
   scene.add(shockwaves.group);
@@ -128,6 +131,10 @@ declare global {
       scale: 0.95,
       durationSec: 2.75,
       directionX: clientX > width * 0.65 ? -1 : 1,
+      colorMain: activePalette.accent,
+      colorDeep: activePalette.accentDeep,
+      colorHot: activePalette.accentHot,
+      isLight: activePalette.isLight,
     });
     scene.add(dragon.group);
     dragons.push(dragon);
@@ -159,10 +166,10 @@ declare global {
       const inEditor = Boolean(active && active.closest && active.closest('.part.editor'));
       if (!inEditor) return;
 
-      // Cmd+S / Ctrl+S -> 3D Tilted Sacred Kintsugi Gold Seal + Radial Shockwave!
+      // Cmd+S / Ctrl+S -> 3D Tilted Sacred Kintsugi Save Seal + Radial Shockwave!
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
         const origin = getCaretWorldPos();
-        shockwaves.trigger(origin, { radius: 290, isSaveSeal: true });
+        shockwaves.trigger(origin, { radius: 290, isSaveSeal: true, palette: activePalette });
         embers.burst(origin, 38, 3.6);
         typingHeat = Math.min(1.5, typingHeat + 0.65);
         return;
@@ -170,12 +177,12 @@ declare global {
 
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-      // Typing momentum heats up Gold Spine & Horizontal Horizon Waves
+      // Typing momentum heats up Focus Rail & Horizontal Horizon Waves
       typingHeat = Math.min(1.3, typingHeat + 0.09);
 
       if (e.key === 'Enter') {
         const origin = getCaretWorldPos();
-        shockwaves.trigger(origin, { radius: 95, isSaveSeal: false });
+        shockwaves.trigger(origin, { radius: 95, isSaveSeal: false, palette: activePalette });
         embers.burst(origin, 10, 2.0);
       } else if (e.key.length === 1) {
         const origin = getCaretWorldPos();
@@ -220,7 +227,21 @@ declare global {
     { passive: true }
   );
 
+  let lastPalettePoll = 0;
+
   function pollWorkbench(now: number): void {
+    if (now - lastPalettePoll > 500) {
+      lastPalettePoll = now;
+      activePalette = sampleWorkbenchPalette();
+      embers.setColors(activePalette.accent, activePalette.accentHot, activePalette.isLight);
+      for (const guardian of sashDragons) {
+        guardian.setPalette(activePalette);
+      }
+      for (const wave of horizWaves) {
+        wave.setPalette(activePalette);
+      }
+    }
+
     if (now - lastDomPoll < 160) return;
     lastDomPoll = now;
 
@@ -335,8 +356,8 @@ declare global {
       }
     }
 
-    // Render pixel-exact Kintsugi Gold Spine, Active Explorer Feed, 3D Scope Card, 24K Veins & Cinnabar Fractures
-    replicaLayer.render(nowMs, mouseX, mouseY, typingHeat);
+    // Render pixel-exact Kintsugi Focus Rail, Explorer Feed, 3D Scope Card, Veins & Error Fractures
+    replicaLayer.render(nowMs, mouseX, mouseY, typingHeat, activePalette);
 
     shockwaves.update(dt, nowSec);
     embers.update(dt);

@@ -1,3 +1,5 @@
+import { LiveElementalPalette, rgbaStr } from './liveThemePalette';
+
 // ============================================================================
 // KINTSUGI — Pixel-Exact Living Obsidian Replica Layer (Canvas2D High-DPI)
 // Renders:
@@ -242,15 +244,18 @@ export class KintsugiReplicaLayer {
         const el = overlayRects[i] as HTMLElement;
         const st = el.style;
         if (!st.borderColor && !st.backgroundColor) continue;
-        const bc = st.borderColor;
         const bw = st.borderWidth;
-        if (bc.includes('232, 190, 99') || bc.includes('246, 196, 83')) {
+        if (
+          bw === '1px 0px 0px 1px' ||
+          bw === '0px 0px 1px 1px' ||
+          bw === '0px 0px 0px 1px'
+        ) {
           const r = el.getBoundingClientRect();
           if (r.height < 4 || r.bottom < topY || r.top > bottomY) continue;
-          if (bw.startsWith('1px 0px 0px') || scopeTop === null || r.top < scopeTop) {
+          if (bw === '1px 0px 0px 1px' || scopeTop === null || r.top < scopeTop) {
             scopeTop = Math.min(scopeTop ?? r.top, r.top);
           }
-          if (bw.includes('0px 1px') || scopeBottom === null || r.bottom > scopeBottom) {
+          if (bw === '0px 0px 1px 1px' || scopeBottom === null || r.bottom > scopeBottom) {
             scopeBottom = Math.max(scopeBottom ?? r.bottom, r.bottom);
           }
         }
@@ -351,7 +356,13 @@ export class KintsugiReplicaLayer {
     ctx.closePath();
   }
 
-  public render(nowMs: number, mouseX: number, mouseY: number, typingHeat: number): void {
+  public render(
+    nowMs: number,
+    mouseX: number,
+    mouseY: number,
+    typingHeat: number,
+    palette: LiveElementalPalette
+  ): void {
     const ctx = this.ctx;
     if (!ctx) return;
 
@@ -373,6 +384,11 @@ export class KintsugiReplicaLayer {
       errors,
     } = this.cached;
 
+    const acc = palette.accentRgb;
+    const hot = palette.accentHotRgb;
+    const errRgb = palette.errorRgb;
+    const isLight = palette.isLight;
+    const blendMode: GlobalCompositeOperation = isLight ? 'source-over' : 'screen';
     const boost = 1 + typingHeat * 0.35;
     const pulse = 0.88 + Math.sin(nowMs * 0.0028) * 0.12;
 
@@ -390,7 +406,7 @@ export class KintsugiReplicaLayer {
     }
 
     // -----------------------------------------------------------------------
-    // 1. FLOATING 3D ELEVATED OBSIDIAN GLASS CARD (Active Function Scope)
+    // 1. FLOATING 3D ELEVATED SCOPE CARD (Active Function Scope)
     // -----------------------------------------------------------------------
     if (scopeBox) {
       if (!this.hasScope) {
@@ -406,7 +422,6 @@ export class KintsugiReplicaLayer {
       const cardW = Math.max(120, scopeBox.right - scopeBox.left);
 
       ctx.save();
-      // Subtle 3D obsidian elevation rim + glass sheen
       this.drawRoundedRect(ctx, scopeBox.left, this.smoothScopeTop, cardW, cardH, 8);
       const rimGrad = ctx.createLinearGradient(
         scopeBox.left,
@@ -414,31 +429,31 @@ export class KintsugiReplicaLayer {
         scopeBox.right,
         this.smoothScopeBottom
       );
-      rimGrad.addColorStop(0, 'rgba(246, 196, 83, 0.38)');
-      rimGrad.addColorStop(0.35, 'rgba(210, 218, 232, 0.16)');
-      rimGrad.addColorStop(1, 'rgba(232, 190, 99, 0.14)');
+      rimGrad.addColorStop(0, rgbaStr(acc, isLight ? 0.42 : 0.36));
+      rimGrad.addColorStop(0.4, isLight ? 'rgba(60, 50, 40, 0.14)' : 'rgba(210, 218, 232, 0.15)');
+      rimGrad.addColorStop(1, rgbaStr(acc, 0.14));
       ctx.strokeStyle = rimGrad;
       ctx.lineWidth = 1;
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.62)';
-      ctx.shadowBlur = 22;
-      ctx.shadowOffsetY = 8;
+      ctx.shadowColor = isLight ? 'rgba(40, 30, 18, 0.16)' : 'rgba(0, 0, 0, 0.62)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 6;
       ctx.stroke();
 
-      // Luminous 2px 24K Gold Vertical Clamp along left border of the 3D card
+      // Luminous 2px elemental clamp along left border of the 3D card
       const clampGrad = ctx.createLinearGradient(
         scopeBox.left,
         this.smoothScopeTop,
         scopeBox.left,
         this.smoothScopeBottom
       );
-      clampGrad.addColorStop(0, 'rgba(232, 190, 99, 0.25)');
-      clampGrad.addColorStop(0.5, 'rgba(255, 224, 130, 0.95)');
-      clampGrad.addColorStop(1, 'rgba(232, 190, 99, 0.25)');
-      ctx.shadowColor = 'rgba(246, 196, 83, 0.7)';
-      ctx.shadowBlur = 10;
+      clampGrad.addColorStop(0, rgbaStr(acc, 0.25));
+      clampGrad.addColorStop(0.5, rgbaStr(hot, 0.92));
+      clampGrad.addColorStop(1, rgbaStr(acc, 0.25));
+      ctx.shadowColor = rgbaStr(acc, isLight ? 0.3 : 0.65);
+      ctx.shadowBlur = isLight ? 4 : 9;
       ctx.shadowOffsetY = 0;
       ctx.strokeStyle = clampGrad;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
       ctx.moveTo(scopeBox.left + 0.5, this.smoothScopeTop + 6);
       ctx.lineTo(scopeBox.left + 0.5, this.smoothScopeBottom - 6);
@@ -447,14 +462,13 @@ export class KintsugiReplicaLayer {
     }
 
     // -----------------------------------------------------------------------
-    // 2. SURGICAL FOCUS RAIL (Quiet full-height rail + bright illuminated Focus Window)
+    // 2. SURGICAL FOCUS RAIL (Quiet full-height rail + bright Focus Bracket)
     // -----------------------------------------------------------------------
     const cornerR = 14;
     ctx.save();
-    ctx.globalCompositeOperation = 'screen';
+    ctx.globalCompositeOperation = blendMode;
 
-    // Ultra-calm 1.1px ambient rail so peripheral vision stays noise-free
-    ctx.strokeStyle = 'rgba(232, 190, 99, 0.16)';
+    ctx.strokeStyle = rgbaStr(acc, isLight ? 0.24 : 0.16);
     ctx.lineWidth = 1.1;
     ctx.shadowBlur = 0;
     ctx.beginPath();
@@ -464,28 +478,26 @@ export class KintsugiReplicaLayer {
     ctx.lineTo(edRight - 14, bottomY);
     ctx.stroke();
 
-    // Illuminated razor-sharp 2px Focus Bracket directly aligned to active scope/cursor band
     if (this.hasScope && this.smoothScopeBottom > this.smoothScopeTop) {
       const fTop = Math.max(topY, this.smoothScopeTop);
       const fBot = Math.min(bottomY - cornerR, this.smoothScopeBottom);
       if (fBot > fTop + 4) {
         const focusGrad = ctx.createLinearGradient(spineX, fTop, spineX, fBot);
-        focusGrad.addColorStop(0, 'rgba(232, 190, 99, 0.35)');
-        focusGrad.addColorStop(0.5, `rgba(255, 224, 130, ${Math.min(0.95, 0.85 * boost)})`);
-        focusGrad.addColorStop(1, 'rgba(232, 190, 99, 0.35)');
+        focusGrad.addColorStop(0, rgbaStr(acc, 0.35));
+        focusGrad.addColorStop(0.5, rgbaStr(hot, Math.min(0.95, 0.85 * boost)));
+        focusGrad.addColorStop(1, rgbaStr(acc, 0.35));
 
         ctx.strokeStyle = focusGrad;
         ctx.lineWidth = 2.0;
-        ctx.shadowColor = 'rgba(246, 196, 83, 0.52)';
-        ctx.shadowBlur = 6;
+        ctx.shadowColor = rgbaStr(acc, isLight ? 0.25 : 0.52);
+        ctx.shadowBlur = isLight ? 3 : 6;
         ctx.beginPath();
         ctx.moveTo(spineX, fTop);
         ctx.lineTo(spineX, fBot);
         ctx.stroke();
 
-        // Precision architectural top & bottom focus caliper ticks
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = 'rgba(246, 196, 83, 0.72)';
+        ctx.strokeStyle = rgbaStr(acc, 0.75);
         ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.moveTo(spineX, fTop);
@@ -497,80 +509,77 @@ export class KintsugiReplicaLayer {
     }
 
     // -----------------------------------------------------------------------
-    // 3. CURVED MOLTEN GOLD FEED: ACTIVE EXPLORER FILE -> GOLD SPINE
+    // 3. CURVED ELEMENTAL FEED: ACTIVE EXPLORER FILE -> FOCUS RAIL
     // -----------------------------------------------------------------------
     if (this.smoothRowY !== null && sbWidth > 40) {
       const ry = this.smoothRowY;
       const startX = sbLeft + 6;
       const feedGrad = ctx.createLinearGradient(startX, ry, spineX, ry);
-      feedGrad.addColorStop(0, 'rgba(246, 196, 83, 0.10)');
-      feedGrad.addColorStop(0.65, 'rgba(246, 196, 83, 0.58)');
-      feedGrad.addColorStop(1, 'rgba(255, 246, 214, 0.96)');
+      feedGrad.addColorStop(0, rgbaStr(acc, 0.08));
+      feedGrad.addColorStop(0.65, rgbaStr(acc, 0.58));
+      feedGrad.addColorStop(1, rgbaStr(hot, 0.94));
 
       ctx.strokeStyle = feedGrad;
-      ctx.lineWidth = 1.8;
-      ctx.shadowColor = 'rgba(246, 196, 83, 0.85)';
-      ctx.shadowBlur = 10;
+      ctx.lineWidth = 1.6;
+      ctx.shadowColor = rgbaStr(acc, isLight ? 0.25 : 0.72);
+      ctx.shadowBlur = isLight ? 3 : 8;
       ctx.beginPath();
       ctx.moveTo(startX + 40, ry);
-      ctx.lineTo(spineX - 16, ry);
-      ctx.quadraticCurveTo(spineX, ry, spineX, ry - 16);
-      ctx.moveTo(spineX - 16, ry);
-      ctx.quadraticCurveTo(spineX, ry, spineX, ry + 16);
+      ctx.lineTo(spineX - 14, ry);
+      ctx.quadraticCurveTo(spineX, ry, spineX, ry - 14);
+      ctx.moveTo(spineX - 14, ry);
+      ctx.quadraticCurveTo(spineX, ry, spineX, ry + 14);
       ctx.stroke();
 
       this.drawFlareNode(
         ctx,
         spineX,
         ry,
-        16,
-        'rgba(255, 250, 228, 0.95)',
-        'rgba(246, 196, 83, 0.55)',
-        'rgba(232, 190, 99, 0)'
+        13,
+        rgbaStr(hot, 0.92),
+        rgbaStr(acc, 0.5),
+        rgbaStr(acc, 0)
       );
     }
 
     // -----------------------------------------------------------------------
-    // 4. MOLTEN LINE-18 INJECTION + RIGHT-SIDE BRANCHING 24K KINTSUGI VEINS
+    // 4. CURSOR FOCUS INJECTION + RIGHT-SIDE BRANCHING KINTSUGI VEINS
     // -----------------------------------------------------------------------
     if (cursorY !== null && this.smoothCursorY > topY && this.smoothCursorY < bottomY) {
       const cy = this.smoothCursorY;
       const veinOriginX = Math.min(edRight - 180, Math.max(this.smoothCursorX + 42, spineX + 320));
 
-      // Tight, surgical focus node on vertical rail at cursor Y (zero visual glare)
       this.drawFlareNode(
         ctx,
         spineX,
         cy,
         12 * pulse,
-        'rgba(255, 250, 228, 0.95)',
-        'rgba(246, 196, 83, 0.55)',
-        'rgba(232, 190, 99, 0)'
+        rgbaStr(hot, 0.95),
+        rgbaStr(acc, 0.55),
+        rgbaStr(acc, 0)
       );
 
-      // Subtle precision focus thread into gutter (dims gently while actively typing)
       const flowCalm = Math.max(0.45, 1 - typingHeat * 0.45);
       const leadGrad = ctx.createLinearGradient(spineX, cy, spineX + 46, cy);
-      leadGrad.addColorStop(0, `rgba(255, 244, 206, ${(0.82 * flowCalm).toFixed(2)})`);
-      leadGrad.addColorStop(0.55, `rgba(246, 196, 83, ${(0.45 * flowCalm).toFixed(2)})`);
-      leadGrad.addColorStop(1, 'rgba(232, 190, 99, 0)');
+      leadGrad.addColorStop(0, rgbaStr(hot, 0.82 * flowCalm));
+      leadGrad.addColorStop(0.55, rgbaStr(acc, 0.45 * flowCalm));
+      leadGrad.addColorStop(1, rgbaStr(acc, 0));
       ctx.strokeStyle = leadGrad;
       ctx.lineWidth = 1.25;
-      ctx.shadowColor = 'rgba(246, 196, 83, 0.5)';
-      ctx.shadowBlur = 5;
+      ctx.shadowColor = rgbaStr(acc, isLight ? 0.2 : 0.5);
+      ctx.shadowBlur = isLight ? 2 : 5;
       ctx.beginPath();
       ctx.moveTo(spineX, cy);
       ctx.lineTo(spineX + 46, cy);
       ctx.stroke();
 
-      // Molten weld bridge from right of cursor -> branching Kintsugi core node
       const bridgeStart = Math.min(veinOriginX - 36, Math.max(this.smoothCursorX + 12, spineX + 180));
       const bridgeGrad = ctx.createLinearGradient(bridgeStart, cy, veinOriginX, cy);
-      bridgeGrad.addColorStop(0, 'rgba(246, 196, 83, 0.05)');
-      bridgeGrad.addColorStop(0.6, 'rgba(246, 196, 83, 0.68)');
-      bridgeGrad.addColorStop(1, 'rgba(255, 248, 224, 0.98)');
+      bridgeGrad.addColorStop(0, rgbaStr(acc, 0.04));
+      bridgeGrad.addColorStop(0.6, rgbaStr(acc, 0.56 * flowCalm));
+      bridgeGrad.addColorStop(1, rgbaStr(hot, 0.88 * flowCalm));
       ctx.strokeStyle = bridgeGrad;
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(bridgeStart, cy);
       ctx.lineTo(veinOriginX, cy);
@@ -580,13 +589,12 @@ export class KintsugiReplicaLayer {
         ctx,
         veinOriginX,
         cy,
-        20 * pulse,
-        'rgba(255, 252, 236, 0.96)',
-        'rgba(246, 196, 83, 0.62)',
-        'rgba(232, 190, 99, 0)'
+        15 * pulse,
+        rgbaStr(hot, 0.85 * flowCalm),
+        rgbaStr(acc, 0.48 * flowCalm),
+        rgbaStr(acc, 0)
       );
 
-      // Recompute branching Kintsugi veins when cursor moves to a new zone
       const seedBucket = Math.floor(cy / 36) * 13 + Math.floor(veinOriginX / 80);
       if (seedBucket !== this.cachedVeinSeed) {
         this.cachedVeinSeed = seedBucket;
@@ -600,21 +608,23 @@ export class KintsugiReplicaLayer {
         );
       }
 
-      // Draw organic branching 24K liquid-gold Kintsugi ceramic veins
-      ctx.shadowColor = 'rgba(246, 196, 83, 0.65)';
-      ctx.shadowBlur = 6;
+      ctx.shadowColor = rgbaStr(acc, isLight ? 0.18 : 0.55);
+      ctx.shadowBlur = isLight ? 2 : 5;
       for (const seg of this.cachedVeins) {
         const mx = (seg.x1 + seg.x2) * 0.5;
         const my = (seg.y1 + seg.y2) * 0.5;
         const mouseDist = Math.hypot(mx - mouseX, my - mouseY);
         const specular = Math.max(0, 1 - mouseDist / 260);
         const depthFrac = seg.depth / seg.maxDepth;
-        const alpha = Math.min(0.95, (0.26 + depthFrac * 0.52 + specular * 0.35) * boost);
+        const alpha = Math.min(
+          isLight ? 0.55 : 0.88,
+          (0.22 + depthFrac * 0.48 + specular * 0.32) * flowCalm
+        );
 
         ctx.strokeStyle =
           depthFrac > 0.72 || specular > 0.55
-            ? `rgba(255, 236, 168, ${alpha.toFixed(3)})`
-            : `rgba(232, 190, 99, ${alpha.toFixed(3)})`;
+            ? rgbaStr(hot, alpha)
+            : rgbaStr(acc, alpha);
         ctx.lineWidth = seg.width;
         ctx.beginPath();
         ctx.moveTo(seg.x1, seg.y1);
@@ -624,44 +634,43 @@ export class KintsugiReplicaLayer {
     }
 
     // -----------------------------------------------------------------------
-    // 5. SURGICAL CINNABAR ERROR MARKERS (Clean, zero-glare peripheral telemetry)
+    // 5. SURGICAL ERROR MARKERS & VOLCANIC FRACTURES
     // -----------------------------------------------------------------------
     for (let i = 0; i < errors.length; i++) {
       const err = errors[i];
 
-      // Tight, focused cinnabar marker on vertical rail (no loud starburst flare)
       this.drawFlareNode(
         ctx,
         spineX,
         err.y,
         10,
-        'rgba(255, 196, 188, 0.92)',
-        'rgba(242, 95, 76, 0.65)',
-        'rgba(242, 95, 76, 0)'
+        rgbaStr(errRgb, 0.92),
+        rgbaStr(errRgb, 0.52),
+        rgbaStr(errRgb, 0)
       );
 
-      // Razor-thin crimson pointer tick
       const redLead = ctx.createLinearGradient(spineX, err.y, spineX + 40, err.y);
-      redLead.addColorStop(0, 'rgba(242, 95, 76, 0.85)');
-      redLead.addColorStop(1, 'rgba(242, 95, 76, 0)');
+      redLead.addColorStop(0, rgbaStr(errRgb, 0.85));
+      redLead.addColorStop(1, rgbaStr(errRgb, 0));
       ctx.strokeStyle = redLead;
       ctx.lineWidth = 1.25;
-      ctx.shadowColor = 'rgba(242, 95, 76, 0.5)';
-      ctx.shadowBlur = 5;
+      ctx.shadowColor = rgbaStr(errRgb, isLight ? 0.2 : 0.5);
+      ctx.shadowBlur = isLight ? 2 : 5;
       ctx.beginPath();
       ctx.moveTo(spineX, err.y);
       ctx.lineTo(spineX + 40, err.y);
       ctx.stroke();
 
-      // Branching jagged crimson volcanic fracture shooting right from the error token
       const errOriginX = Math.min(edRight - 140, err.rightX + 12);
-      const errVeins = buildCinnabarFracture(errOriginX, err.y, edRight, i * 29 + Math.floor(err.y / 18));
+      const errVeins = buildCinnabarFracture(
+        errOriginX,
+        err.y,
+        edRight,
+        i * 29 + Math.floor(err.y / 18)
+      );
       for (const seg of errVeins) {
         const df = seg.depth / seg.maxDepth;
-        ctx.strokeStyle =
-          df > 0.7
-            ? `rgba(255, 152, 136, ${(0.88 * df).toFixed(3)})`
-            : `rgba(242, 95, 76, ${(0.72 * df).toFixed(3)})`;
+        ctx.strokeStyle = rgbaStr(errRgb, (isLight ? 0.58 : 0.78) * df);
         ctx.lineWidth = seg.width;
         ctx.beginPath();
         ctx.moveTo(seg.x1, seg.y1);

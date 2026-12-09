@@ -4,16 +4,21 @@ import { FractureWeldController, TelemetryStats } from './fractureWeldController
 import { DragonClickController } from './dragonClickController';
 import { ForgeWebviewPanel } from './forgeWebviewPanel';
 import { disableWorkbenchOverlay, enableWorkbenchOverlay } from './workbenchOverlay';
+import {
+  isKnownKintsugiTheme,
+  KINTSUGI_THEME_PROFILES,
+  KintsugiThemeProfile,
+  resolveThemeProfile,
+} from './themeRegistry';
 
-const KINTSUGI_THEMES = new Set([
-  'KINTSUGI Obsidian',
-  'KINTSUGI Molten',
-  'KINTSUGI Kiln',
-]);
+function getActiveThemeProfile(): KintsugiThemeProfile {
+  const current = vscode.workspace.getConfiguration('workbench').get<string>('colorTheme', '');
+  return resolveThemeProfile(current);
+}
 
 function isKintsugiThemeActive(): boolean {
   const current = vscode.workspace.getConfiguration('workbench').get<string>('colorTheme', '');
-  return KINTSUGI_THEMES.has(current);
+  return isKnownKintsugiTheme(current);
 }
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -42,12 +47,15 @@ export function activate(context: vscode.ExtensionContext): void {
     const scarDurationMinutes = cfg.get<number>('fractureWeld.scarDurationMinutes', 45);
     const showStatusBar = themeGate && cfg.get<boolean>('statusBar.enabled', true);
 
+    const themeProfile = getActiveThemeProfile();
     goldSpine.configure({
       enabled: spineEnabled,
       dimInactiveCode,
       inactiveOpacity,
+      themeProfile,
     });
     goldenDragon.setEnabled(dragonEnabled);
+    forgePanel.notifyTheme(themeProfile);
     fractureWeld.configure({
       enabled: fractureEnabled,
       inlineTelemetry,
@@ -67,11 +75,12 @@ export function activate(context: vscode.ExtensionContext): void {
     stats: TelemetryStats,
     spineEnabled: boolean
   ): void => {
+    const profile = getActiveThemeProfile();
     const spineLabel = spineEnabled ? 'Spine Active' : 'Spine Standby';
-    const seamWord = stats.goldSeamsWelded === 1 ? 'gold seam' : 'gold seams';
+    const seamWord = stats.goldSeamsWelded === 1 ? 'seam' : 'seams';
     const fracWord = stats.activeFractures === 1 ? 'fracture' : 'fractures';
     item.text = `$(sparkle) ${spineLabel} · ${stats.goldSeamsWelded} ${seamWord} · ${stats.activeFractures} ${fracWord}`;
-    item.color = stats.activeFractures > 0 ? '#FF8C7D' : '#F6C453';
+    item.color = stats.activeFractures > 0 ? profile.error : profile.accentBright;
   };
 
   context.subscriptions.push(
@@ -142,7 +151,7 @@ export function activate(context: vscode.ExtensionContext): void {
   // Register Commands
   context.subscriptions.push(
     vscode.commands.registerCommand('kintsugi.open3dForge', () => {
-      forgePanel.open();
+      forgePanel.open(getActiveThemeProfile());
     }),
 
     vscode.commands.registerCommand('kintsugi.toggleGoldSpine', async () => {
@@ -261,8 +270,8 @@ export function activate(context: vscode.ExtensionContext): void {
           action: 'toggleWeld',
         },
         {
-          label: '$(symbol-color) Switch KINTSUGI Color Variant',
-          description: 'Obsidian · Molten · Kiln',
+          label: '$(symbol-color) Switch KINTSUGI Elemental Theme (13 Themes)',
+          description: 'Obsidian · Vermilion · Jade · Abyssal · Sakuragi · Telemetry · Washi Light...',
           action: 'switchTheme',
         },
         {
@@ -313,12 +322,15 @@ export function activate(context: vscode.ExtensionContext): void {
           break;
         case 'switchTheme': {
           const variant = await vscode.window.showQuickPick(
-            [
-              { label: 'KINTSUGI Obsidian', description: 'Flagship volcanic obsidian + 24K gold' },
-              { label: 'KINTSUGI Molten', description: 'Deeper black + high-contrast liquid gold' },
-              { label: 'KINTSUGI Kiln', description: 'Warm stoneware charcoal for 2 AM sessions' },
-            ],
-            { title: 'Select KINTSUGI Theme Variant' }
+            KINTSUGI_THEME_PROFILES.map((t) => ({
+              label: t.label,
+              description: t.element,
+              detail: t.description,
+            })),
+            {
+              title: 'KINTSUGI — The 13 Elements Collection',
+              placeHolder: 'Pick a living theme (3D Dragons, Focus Rail & Forge morph automatically)',
+            }
           );
           if (variant) {
             await vscode.workspace

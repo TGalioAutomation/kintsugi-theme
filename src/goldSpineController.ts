@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { findEnclosingScope, LineScope } from './scopeDetector';
+import { hexToRgba, KintsugiThemeProfile } from './themeRegistry';
 
 const MAX_LINES_FOR_BRACE_SCAN = 4000;
 
@@ -8,6 +9,7 @@ export interface GoldSpineConfig {
   readonly enabled: boolean;
   readonly dimInactiveCode: boolean;
   readonly inactiveOpacity: number;
+  readonly themeProfile: KintsugiThemeProfile;
 }
 
 export class GoldSpineController implements vscode.Disposable {
@@ -15,16 +17,18 @@ export class GoldSpineController implements vscode.Disposable {
   private readonly midSpineDecoration: vscode.TextEditorDecorationType;
   private readonly bottomCapDecoration: vscode.TextEditorDecorationType;
   private readonly singleScopeDecoration: vscode.TextEditorDecorationType;
-  private readonly cursorBeadDecoration: vscode.TextEditorDecorationType;
-  private readonly elevatedTopBorderDecoration: vscode.TextEditorDecorationType;
-  private readonly elevatedBodyDecoration: vscode.TextEditorDecorationType;
-  private readonly elevatedBottomBorderDecoration: vscode.TextEditorDecorationType;
+  private cursorBeadDecoration: vscode.TextEditorDecorationType;
+  private elevatedTopBorderDecoration: vscode.TextEditorDecorationType;
+  private elevatedBodyDecoration: vscode.TextEditorDecorationType;
+  private elevatedBottomBorderDecoration: vscode.TextEditorDecorationType;
   private inactiveDimDecoration: vscode.TextEditorDecorationType;
 
   private readonly disposables: vscode.Disposable[] = [];
   private enabled = true;
   private dimInactiveCode = true;
   private inactiveOpacity = 0.62;
+  private accentHex = '#E8BE63';
+  private accentBrightHex = '#F6C453';
   private activeTimer: NodeJS.Timeout | undefined;
 
   constructor(private readonly extensionPath: string) {
@@ -50,54 +54,63 @@ export class GoldSpineController implements vscode.Disposable {
       gutterIconSize: 'contain',
     });
 
-    // Surgical 24K Focus Cursor Anchor on active line
-    this.cursorBeadDecoration = vscode.window.createTextEditorDecorationType({
-      gutterIconPath: vscode.Uri.file(path.join(gutterDir, 'molten-bead.svg')),
-      gutterIconSize: 'contain',
-      isWholeLine: true,
-      backgroundColor: 'rgba(246, 196, 83, 0.048)',
-      borderWidth: '0 0 0 2px',
-      borderStyle: 'solid',
-      borderColor: 'rgba(246, 196, 83, 0.88)',
-    });
-
-    // Subtle 3D Elevated Obsidian Scope Slab
-    this.elevatedTopBorderDecoration = vscode.window.createTextEditorDecorationType({
-      isWholeLine: true,
-      backgroundColor: 'rgba(232, 190, 99, 0.025)',
-      borderWidth: '1px 0 0 1px',
-      borderStyle: 'solid',
-      borderColor: 'rgba(232, 190, 99, 0.21)',
-    });
-
-    this.elevatedBodyDecoration = vscode.window.createTextEditorDecorationType({
-      isWholeLine: true,
-      backgroundColor: 'rgba(232, 190, 99, 0.020)',
-      borderWidth: '0 0 0 1px',
-      borderStyle: 'solid',
-      borderColor: 'rgba(232, 190, 99, 0.14)',
-    });
-
-    this.elevatedBottomBorderDecoration = vscode.window.createTextEditorDecorationType({
-      isWholeLine: true,
-      backgroundColor: 'rgba(232, 190, 99, 0.025)',
-      borderWidth: '0 0 1px 1px',
-      borderStyle: 'solid',
-      borderColor: 'rgba(232, 190, 99, 0.22)',
-    });
-
+    this.cursorBeadDecoration = this.createCursorDecoration(gutterDir, this.accentBrightHex);
+    this.elevatedTopBorderDecoration = this.createElevatedTop(this.accentHex);
+    this.elevatedBodyDecoration = this.createElevatedBody(this.accentHex);
+    this.elevatedBottomBorderDecoration = this.createElevatedBottom(this.accentHex);
     this.inactiveDimDecoration = this.createDimDecoration(this.inactiveOpacity);
 
     this.disposables.push(
       this.topCapDecoration,
       this.midSpineDecoration,
       this.bottomCapDecoration,
-      this.singleScopeDecoration,
-      this.cursorBeadDecoration,
-      this.elevatedTopBorderDecoration,
-      this.elevatedBodyDecoration,
-      this.elevatedBottomBorderDecoration
+      this.singleScopeDecoration
     );
+  }
+
+  private createCursorDecoration(
+    gutterDir: string,
+    accentBright: string
+  ): vscode.TextEditorDecorationType {
+    return vscode.window.createTextEditorDecorationType({
+      gutterIconPath: vscode.Uri.file(path.join(gutterDir, 'molten-bead.svg')),
+      gutterIconSize: 'contain',
+      isWholeLine: true,
+      backgroundColor: hexToRgba(accentBright, 0.055),
+      borderWidth: '0 0 0 2px',
+      borderStyle: 'solid',
+      borderColor: hexToRgba(accentBright, 0.88),
+    });
+  }
+
+  private createElevatedTop(accent: string): vscode.TextEditorDecorationType {
+    return vscode.window.createTextEditorDecorationType({
+      isWholeLine: true,
+      backgroundColor: hexToRgba(accent, 0.028),
+      borderWidth: '1px 0 0 1px',
+      borderStyle: 'solid',
+      borderColor: hexToRgba(accent, 0.24),
+    });
+  }
+
+  private createElevatedBody(accent: string): vscode.TextEditorDecorationType {
+    return vscode.window.createTextEditorDecorationType({
+      isWholeLine: true,
+      backgroundColor: hexToRgba(accent, 0.022),
+      borderWidth: '0 0 0 1px',
+      borderStyle: 'solid',
+      borderColor: hexToRgba(accent, 0.16),
+    });
+  }
+
+  private createElevatedBottom(accent: string): vscode.TextEditorDecorationType {
+    return vscode.window.createTextEditorDecorationType({
+      isWholeLine: true,
+      backgroundColor: hexToRgba(accent, 0.028),
+      borderWidth: '0 0 1px 1px',
+      borderStyle: 'solid',
+      borderColor: hexToRgba(accent, 0.24),
+    });
   }
 
   private createDimDecoration(opacity: number): vscode.TextEditorDecorationType {
@@ -110,6 +123,25 @@ export class GoldSpineController implements vscode.Disposable {
   public configure(config: GoldSpineConfig): void {
     this.enabled = config.enabled;
     this.dimInactiveCode = config.dimInactiveCode;
+
+    if (
+      config.themeProfile.accent !== this.accentHex ||
+      config.themeProfile.accentBright !== this.accentBrightHex
+    ) {
+      this.clearAllEditors();
+      this.cursorBeadDecoration.dispose();
+      this.elevatedTopBorderDecoration.dispose();
+      this.elevatedBodyDecoration.dispose();
+      this.elevatedBottomBorderDecoration.dispose();
+
+      this.accentHex = config.themeProfile.accent;
+      this.accentBrightHex = config.themeProfile.accentBright;
+      const gutterDir = path.join(this.extensionPath, 'media', 'gutter');
+      this.cursorBeadDecoration = this.createCursorDecoration(gutterDir, this.accentBrightHex);
+      this.elevatedTopBorderDecoration = this.createElevatedTop(this.accentHex);
+      this.elevatedBodyDecoration = this.createElevatedBody(this.accentHex);
+      this.elevatedBottomBorderDecoration = this.createElevatedBottom(this.accentHex);
+    }
 
     if (Math.abs(config.inactiveOpacity - this.inactiveOpacity) > 0.01) {
       this.inactiveOpacity = config.inactiveOpacity;
@@ -325,6 +357,10 @@ export class GoldSpineController implements vscode.Disposable {
     if (this.activeTimer) {
       clearTimeout(this.activeTimer);
     }
+    this.cursorBeadDecoration.dispose();
+    this.elevatedTopBorderDecoration.dispose();
+    this.elevatedBodyDecoration.dispose();
+    this.elevatedBottomBorderDecoration.dispose();
     this.inactiveDimDecoration.dispose();
     for (const d of this.disposables) {
       d.dispose();

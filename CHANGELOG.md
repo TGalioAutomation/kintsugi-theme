@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.0.0] - 2026-12-10 — The 13 Elements Collection
+
+### Added
+- **10 New Groundbreaking Themes (Total: 13 WCAG-Audited Themes)**:
+  - **KINTSUGI Vermilion** (Urushi Black Lacquer & Imperial Torii)
+  - **KINTSUGI Jade** (Imperial Celadon & Burnished Bronze)
+  - **KINTSUGI Abyssal** (Bioluminescent Mariana Trench)
+  - **KINTSUGI Sakuragi** (Midnight Sakura & Champagne Rose-Gold)
+  - **KINTSUGI Telemetry** (Aerospace Flight Deck & Industrial HUD)
+  - **KINTSUGI Amethyst** (Kyoto Astral Observatory)
+  - **KINTSUGI Glacier** (Arctic Aurora Optical Glass)
+  - **KINTSUGI Copper** (Smelted Foundry Copper & Verdigris Patina)
+  - **KINTSUGI Sumi-e** (Zen Monochrome Ink-Wash & Hanko Red Seal)
+  - **KINTSUGI Washi (Light)** (Eye-Safe Handmade Kyoto Rice-Paper Daylight Theme)
+- **Live Elemental Morphing Three.js 3D Engine (`liveThemePalette.ts`)**: Switching between any of the 13 themes instantaneously morphs the 3D Click Dragons, 3D Helical Sash Guardians, 3D Horizontal Horizon Waves, 3D Save Seals, Focus Rail, Kintsugi Veins, Status Bar, and 3D Forge Webview into that theme's signature elemental color (including full light-mode blending for `KINTSUGI Washi (Light)`!).
+- **Automated WCAG 2.2 AA/AAA Contrast Audit Suite**: Verifies `>= 9.0:1` primary text contrast and `>= 4.5:1` syntax token contrast across all 13 themes automatically in `vitest`.
+
 ## [1.4.0] - 2026-12-10
 
 ### Improved — Deep Coding Focus Engine

@@ -20,6 +20,9 @@ const DRAGON_BODY_VERTEX = /* glsl */ `
 const DRAGON_BODY_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uOpacity;
+  uniform vec3 uColorDeep;
+  uniform vec3 uColorMain;
+  uniform vec3 uColorHot;
   varying vec3 vNormal;
   varying vec3 vViewPos;
   varying vec2 vUv;
@@ -34,12 +37,8 @@ const DRAGON_BODY_FRAGMENT = /* glsl */ `
     float rib = sin(vUv.y * 18.84955 + vUv.x * 16.0) * 0.5 + 0.5;
     float moltenPulse = 0.65 + 0.35 * scales * rib;
 
-    vec3 deepGold = vec3(0.76, 0.50, 0.14);
-    vec3 molten24k = vec3(0.98, 0.78, 0.32);
-    vec3 incandescent = vec3(1.0, 0.96, 0.80);
-
-    vec3 color = mix(deepGold, molten24k, moltenPulse);
-    color = mix(color, incandescent, clamp(fresnel * 1.15 + pow(1.0 - vUv.x, 3.0) * 0.5, 0.0, 1.0));
+    vec3 color = mix(uColorDeep, uColorMain, moltenPulse);
+    color = mix(color, uColorHot, clamp(fresnel * 1.15 + pow(1.0 - vUv.x, 3.0) * 0.5, 0.0, 1.0));
 
     // Taper alpha cleanly at the whip tail
     float tailFade = smoothstep(1.0, 0.78, vUv.x);
@@ -62,6 +61,8 @@ const EMBER_VERTEX = /* glsl */ `
 `;
 
 const EMBER_FRAGMENT = /* glsl */ `
+  uniform vec3 uColorMain;
+  uniform vec3 uColorHot;
   varying float vAlpha;
 
   void main() {
@@ -69,7 +70,7 @@ const EMBER_FRAGMENT = /* glsl */ `
     float r = length(c);
     if (r > 0.5) discard;
     float glow = exp(-r * r * 14.0);
-    vec3 col = mix(vec3(0.96, 0.74, 0.28), vec3(1.0, 0.97, 0.84), glow);
+    vec3 col = mix(uColorMain, uColorHot, glow);
     gl_FragColor = vec4(col, glow * vAlpha);
   }
 `;
@@ -93,6 +94,7 @@ export class EmberSystem3D {
   private readonly sizes: Float32Array;
   private readonly alphas: Float32Array;
   private readonly geometry: THREE.BufferGeometry;
+  private readonly material: THREE.ShaderMaterial;
   public readonly points: THREE.Points;
 
   constructor() {
@@ -105,16 +107,26 @@ export class EmberSystem3D {
     this.geometry.setAttribute('aSize', new THREE.BufferAttribute(this.sizes, 1));
     this.geometry.setAttribute('aAlpha', new THREE.BufferAttribute(this.alphas, 1));
 
-    const mat = new THREE.ShaderMaterial({
+    this.material = new THREE.ShaderMaterial({
       vertexShader: EMBER_VERTEX,
       fragmentShader: EMBER_FRAGMENT,
+      uniforms: {
+        uColorMain: { value: new THREE.Color('#F6C453') },
+        uColorHot: { value: new THREE.Color('#FFF7D6') },
+      },
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
 
-    this.points = new THREE.Points(this.geometry, mat);
+    this.points = new THREE.Points(this.geometry, this.material);
     this.points.frustumCulled = false;
+  }
+
+  public setColors(main: THREE.Color, hot: THREE.Color, isLight = false): void {
+    (this.material.uniforms.uColorMain.value as THREE.Color).copy(main);
+    (this.material.uniforms.uColorHot.value as THREE.Color).copy(hot);
+    this.material.blending = isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
   }
 
   public burst(origin: THREE.Vector3, count = 42, speed = 2.6): void {
@@ -233,8 +245,23 @@ export class GoldenDragon3D {
   private readonly tmpFallbackUp = new THREE.Vector3(1, 0, 0);
   private readonly tmpLook = new THREE.Vector3();
 
-  constructor(origin: THREE.Vector3, options?: { scale?: number; durationSec?: number; directionX?: number }) {
+  constructor(
+    origin: THREE.Vector3,
+    options?: {
+      scale?: number;
+      durationSec?: number;
+      directionX?: number;
+      colorMain?: THREE.Color;
+      colorDeep?: THREE.Color;
+      colorHot?: THREE.Color;
+      isLight?: boolean;
+    }
+  ) {
     const scale = options?.scale ?? 1;
+    const colorMain = options?.colorMain?.clone() ?? new THREE.Color('#F6C453');
+    const colorDeep = options?.colorDeep?.clone() ?? new THREE.Color('#B87B1E');
+    const colorHot = options?.colorHot?.clone() ?? new THREE.Color('#FFF6CC');
+    const blending = options?.isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
     this.segLength = 9.5 * scale;
     this.durationSec = options?.durationSec ?? 2.8;
     this.bornAt = performance.now() * 0.001;
@@ -304,11 +331,14 @@ export class GoldenDragon3D {
       uniforms: {
         uTime: { value: 0 },
         uOpacity: { value: 1 },
+        uColorDeep: { value: colorDeep },
+        uColorMain: { value: colorMain },
+        uColorHot: { value: colorHot },
       },
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      blending,
     });
 
     this.bodyMesh = new THREE.Mesh(this.bodyGeo, this.bodyMat);
@@ -321,10 +351,10 @@ export class GoldenDragon3D {
     this.crestAttr = new THREE.BufferAttribute(crestPositions, 3);
     crestGeo.setAttribute('position', this.crestAttr);
     const crestMat = new THREE.LineBasicMaterial({
-      color: 0xffd86b,
+      color: colorMain,
       transparent: true,
       opacity: 0.78,
-      blending: THREE.AdditiveBlending,
+      blending,
       depthWrite: false,
     });
     this.crestLine = new THREE.LineSegments(crestGeo, crestMat);
@@ -332,26 +362,31 @@ export class GoldenDragon3D {
     this.group.add(this.crestLine);
 
     // Sculpted 3D Celestial Dragon Head Assembly
-    this.headGroup = this.buildDragonHead(scale);
-    this.whiskerLeft = this.buildWhisker(scale, 1);
-    this.whiskerRight = this.buildWhisker(scale, -1);
+    this.headGroup = this.buildDragonHead(scale, colorMain, colorHot, blending);
+    this.whiskerLeft = this.buildWhisker(scale, 1, colorMain, blending);
+    this.whiskerRight = this.buildWhisker(scale, -1, colorMain, blending);
     this.headGroup.add(this.whiskerLeft, this.whiskerRight);
     this.group.add(this.headGroup);
 
     this.rebuildMesh(scale, 0);
   }
 
-  private buildDragonHead(scale: number): THREE.Group {
+  private buildDragonHead(
+    scale: number,
+    colorMain: THREE.Color,
+    colorHot: THREE.Color,
+    blending: THREE.Blending
+  ): THREE.Group {
     const head = new THREE.Group();
 
     // Sculpted angular snout (elongated octahedron / cone fusion)
     const snoutGeo = new THREE.ConeGeometry(7.2 * scale, 22 * scale, 6);
     snoutGeo.rotateX(Math.PI * 0.5);
     const snoutMat = new THREE.MeshBasicMaterial({
-      color: 0xffe69b,
+      color: colorHot,
       transparent: true,
       opacity: 0.92,
-      blending: THREE.AdditiveBlending,
+      blending,
       depthWrite: false,
     });
     const snout = new THREE.Mesh(snoutGeo, snoutMat);
@@ -360,10 +395,10 @@ export class GoldenDragon3D {
 
     // Twin sweeping 3D antler horns
     const hornMat = new THREE.MeshBasicMaterial({
-      color: 0xf6c453,
+      color: colorMain,
       transparent: true,
       opacity: 0.9,
-      blending: THREE.AdditiveBlending,
+      blending,
       depthWrite: false,
     });
 
@@ -403,7 +438,12 @@ export class GoldenDragon3D {
     return head;
   }
 
-  private buildWhisker(scale: number, side: number): THREE.Line {
+  private buildWhisker(
+    scale: number,
+    side: number,
+    colorMain: THREE.Color,
+    blending: THREE.Blending
+  ): THREE.Line {
     const pts = new Float32Array(12 * 3);
     for (let i = 0; i < 12; i++) {
       const t = i / 11;
@@ -414,10 +454,10 @@ export class GoldenDragon3D {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
     const mat = new THREE.LineBasicMaterial({
-      color: 0xffdf7a,
+      color: colorMain,
       transparent: true,
       opacity: 0.82,
-      blending: THREE.AdditiveBlending,
+      blending,
       depthWrite: false,
     });
     return new THREE.Line(geo, mat);

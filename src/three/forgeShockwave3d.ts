@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LiveElementalPalette } from './liveThemePalette';
 
 const SHOCKWAVE_VERT = /* glsl */ `
   varying vec2 vUv;
@@ -13,6 +14,8 @@ const SHOCKWAVE_FRAG = /* glsl */ `
   uniform float uProgress;
   uniform float uTime;
   uniform float uIsSeal;
+  uniform vec3 uColorMain;
+  uniform vec3 uColorHot;
   varying vec2 vUv;
 
   void main() {
@@ -23,16 +26,13 @@ const SHOCKWAVE_FRAG = /* glsl */ `
     float angle = atan(p.y, p.x);
     float fade = (1.0 - uProgress) * smoothstep(0.0, 0.08, uProgress);
 
-    // Expanding primary molten shockwave ring
     float ringPos = mix(0.06, 0.96, pow(uProgress, 0.62));
     float ringWidth = mix(0.09, 0.025, uProgress);
     float primaryRing = exp(-pow((r - ringPos) / ringWidth, 2.0));
 
-    // Secondary harmonic ripple trailing behind
     float ring2Pos = max(0.02, ringPos - 0.14);
     float secondRing = exp(-pow((r - ring2Pos) / (ringWidth * 1.4), 2.0)) * 0.45;
 
-    // Sacred engraved gold seal ticks (active on Cmd+S Save Ritual!)
     float sealRing = 0.0;
     if (uIsSeal > 0.5) {
       float ticks = smoothstep(0.55, 0.92, sin(angle * 24.0 + uTime * 3.5));
@@ -41,10 +41,8 @@ const SHOCKWAVE_FRAG = /* glsl */ `
       sealRing = (innerSeal + outerArcs) * 0.9;
     }
 
-    vec3 gold24k = vec3(0.97, 0.76, 0.30);
-    vec3 whiteGold = vec3(1.0, 0.97, 0.84);
     float energy = primaryRing + secondRing + sealRing;
-    vec3 col = mix(gold24k, whiteGold, clamp(primaryRing * 0.85 + sealRing * 0.4, 0.0, 1.0));
+    vec3 col = mix(uColorMain, uColorHot, clamp(primaryRing * 0.85 + sealRing * 0.4, 0.0, 1.0));
 
     gl_FragColor = vec4(col, clamp(energy * fade * 0.92, 0.0, 1.0));
   }
@@ -67,9 +65,15 @@ export class ForgeShockwaveSystem3D {
   private readonly sharedGeo = new THREE.PlaneGeometry(1, 1);
   private readonly pulses: ActivePulse[] = [];
 
-  public trigger(origin: THREE.Vector3, options?: { radius?: number; isSaveSeal?: boolean }): void {
+  public trigger(
+    origin: THREE.Vector3,
+    options?: { radius?: number; isSaveSeal?: boolean; palette?: LiveElementalPalette }
+  ): void {
     const isSaveSeal = options?.isSaveSeal ?? false;
     const radius = options?.radius ?? (isSaveSeal ? 260 : 120);
+    const colorMain = options?.palette?.accent.clone() ?? new THREE.Color('#F6C453');
+    const colorHot = options?.palette?.accentHot.clone() ?? new THREE.Color('#FFF6CC');
+    const blending = options?.palette?.isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
 
     if (this.pulses.length >= 6) {
       const old = this.pulses.shift();
@@ -86,11 +90,13 @@ export class ForgeShockwaveSystem3D {
         uProgress: { value: 0 },
         uTime: { value: 0 },
         uIsSeal: { value: isSaveSeal ? 1.0 : 0.0 },
+        uColorMain: { value: colorMain },
+        uColorHot: { value: colorHot },
       },
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      blending,
     });
 
     const mesh = new THREE.Mesh(this.sharedGeo, material);
