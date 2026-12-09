@@ -1,0 +1,157 @@
+{
+  "name": "kintsugi-theme",
+  "displayName": "KINTSUGI — The Living Obsidian IDE",
+  "description": "Errors fracture the stone. Fixes weld it in gold. A living volcanic-obsidian VS Code theme featuring The Gold Spine, 3D scope elevation, error fractures, molten 24K gold welds, and an opt-in full workbench Kintsugi shader overlay.",
+  "version": "1.2.0",
+  "publisher": "apexdev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TGalioAutomation/kintsugi-theme.git"
+  },
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Themes",
+    "Visualization"
+  ],
+  "keywords": [
+    "theme",
+    "dark",
+    "obsidian",
+    "gold",
+    "kintsugi",
+    "shader",
+    "minimal",
+    "luxury",
+    "gold-spine"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "themes": [
+      {
+        "label": "KINTSUGI Obsidian",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kintsugi-obsidian-color-theme.json"
+      },
+      {
+        "label": "KINTSUGI Molten",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kintsugi-molten-color-theme.json"
+      },
+      {
+        "label": "KINTSUGI Kiln",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kintsugi-kiln-color-theme.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "kintsugi.open3dForge",
+        "title": "KINTSUGI: Open 3D Dragon & Obsidian Forge (Three.js Live Stage)"
+      },
+      {
+        "command": "kintsugi.openControlCenter",
+        "title": "KINTSUGI: Open Control Center"
+      },
+      {
+        "command": "kintsugi.toggleGoldSpine",
+        "title": "KINTSUGI: Toggle Gold Spine & 3D Scope Elevation"
+      },
+      {
+        "command": "kintsugi.toggleFractureWeld",
+        "title": "KINTSUGI: Toggle Error Fractures & Molten Gold Welds"
+      },
+      {
+        "command": "kintsugi.toggleGoldenDragon",
+        "title": "KINTSUGI: Toggle Golden Dragon on Editor Click"
+      },
+      {
+        "command": "kintsugi.summonGoldenDragon",
+        "title": "KINTSUGI: Summon Golden Dragon at Cursor"
+      },
+      {
+        "command": "kintsugi.triggerDemoWeld",
+        "title": "KINTSUGI: Trigger Live Demo (Fracture → Molten Gold Weld)"
+      },
+      {
+        "command": "kintsugi.clearGoldScars",
+        "title": "KINTSUGI: Clear Session Gold Scars"
+      },
+      {
+        "command": "kintsugi.enableWorkbenchOverlay",
+        "title": "KINTSUGI: Enable Full Surface Shader Overlay (Opt-In Workbench FX)"
+      },
+      {
+        "command": "kintsugi.disableWorkbenchOverlay",
+        "title": "KINTSUGI: Disable Full Surface Shader Overlay"
+      }
+    ],
+    "configuration": {
+      "title": "KINTSUGI — The Living Obsidian IDE",
+      "properties": {
+        "kintsugi.onlyWhenKintsugiThemeActive": {
+          "type": "boolean",
+          "default": false,
+          "description": "When enabled, The Gold Spine, scope elevation, and molten gold weld effects run only while a KINTSUGI color theme is active."
+        },
+        "kintsugi.goldSpine.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable The Gold Spine vertical scope clamp, 3D scope elevation tint, and molten cursor bead in the editor gutter."
+        },
+        "kintsugi.fractureWeld.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable live cinnabar error fractures and molten 24K gold weld scars when errors are resolved."
+        },
+        "kintsugi.fractureWeld.inlineTelemetry": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show subtle inline telemetry badges ('fracture' / 'welded in gold') at the end of affected lines."
+        },
+        "kintsugi.fractureWeld.scarDurationMinutes": {
+          "type": "number",
+          "default": 45,
+          "minimum": 1,
+          "maximum": 480,
+          "description": "Minutes a repaired line retains its brushed 24K gold Kintsugi battle scar during the current session."
+        },
+        "kintsugi.statusBar.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Display live KINTSUGI Gold Spine telemetry (gold seams & fractures) in the Status Bar."
+        },
+        "kintsugi.dragon.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Summon a molten 24K Golden Dragon animation whenever you click inside the code editor."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build:ext": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
+    "build:overlay": "esbuild src/three/workbench3dEntry.ts --bundle --minify --outfile=overlay/kintsugi-3d-overlay.js --format=iife --platform=browser",
+    "build:webview": "esbuild src/three/forgeWebviewEntry.ts --bundle --minify --outfile=dist/forge-webview.js --format=iife --platform=browser",
+    "build": "npm run build:ext && npm run build:overlay && npm run build:webview",
+    "typecheck": "tsc --noEmit",
+    "package": "npm run build && vsce package --allow-missing-repository",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/three": "^0.187.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.3.2",
+    "esbuild": "^0.25.0",
+    "three": "^0.187.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.8"
+  }
+}

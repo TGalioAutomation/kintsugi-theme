@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="14" viewBox="0 0 132 22" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <linearGradient id="d0" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#E8BE63" stop-opacity="0"/>
+      <stop offset="55%" stop-color="#F6C453" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#FFF4C2" stop-opacity="1"/>
+    </linearGradient>
+    <radialGradient id="g0" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFF7D6" stop-opacity="0.95"/>
+      <stop offset="50%" stop-color="#F6C453" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#E8BE63" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="34" cy="11" r="9" fill="url(#g0)"/>
+  <path d="M4 13 Q14 7 24 11 T38 10" stroke="url(#d0)" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M35 8 L43 10.5 L36 13.5 L38.5 10.8 Z" fill="#FFF4C2"/>
+  <path d="M36 8 L31 4 M37 8.5 L34 5" stroke="#F6C453" stroke-width="1" stroke-linecap="round"/>
+  <path d="M41 11.5 Q47 15 51 13" stroke="#FFD86B" stroke-width="0.9" fill="none" opacity="0.8"/>
+  <circle cx="38.2" cy="10" r="0.9" fill="#FFFFFF"/>
+</svg>

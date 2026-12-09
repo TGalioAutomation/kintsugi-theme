@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="14" viewBox="0 0 132 22" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <linearGradient id="d2" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#E8BE63" stop-opacity="0"/>
+      <stop offset="38%" stop-color="#E8BE63" stop-opacity="0.6"/>
+      <stop offset="82%" stop-color="#F6C453" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#FFF7D6" stop-opacity="1"/>
+    </linearGradient>
+  </defs>
+  <path d="M22 11 Q36 5 50 12 T78 10 T104 10.5" stroke="#F6C453" stroke-width="4.8" fill="none" stroke-linecap="round" opacity="0.14"/>
+  <path d="M22 11 Q36 5 50 12 T78 10 T104 10.5" stroke="url(#d2)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <path d="M52 10 L55 6.5 M66 8 L69 4.5 M80 9 L83 5.5 M92 8 L95 5" stroke="#FFD86B" stroke-width="0.95" stroke-linecap="round" opacity="0.75"/>
+  <path d="M100 8 L111 10.5 L101.5 13.8 L104.8 10.7 Z" fill="#FFF4C2"/>
+  <path d="M101 8.1 L95 3.5 M103 8.4 L99 4.5" stroke="#F6C453" stroke-width="1" stroke-linecap="round"/>
+  <path d="M108 11.6 Q116 16.5 123 13 M107 9.4 Q114 5 121 6.5" stroke="#FFD86B" stroke-width="0.85" fill="none" opacity="0.75"/>
+  <circle cx="105.2" cy="10.1" r="0.95" fill="#FFFFFF"/>
+  <circle cx="34" cy="7" r="1.1" fill="#F6C453" opacity="0.55"/>
+  <circle cx="60" cy="16" r="0.9" fill="#FFD86B" opacity="0.6"/>
+  <circle cx="88" cy="15" r="1" fill="#FFF0BF" opacity="0.65"/>
+</svg>
