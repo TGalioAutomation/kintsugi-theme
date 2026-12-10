@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.0] - 2026-12-10 — Deep Performance Audit & Zero-Idle-Burn Fixes
+
+### Fixed — Performance & Memory Leaks
+- **Fixed Hidden Webview 60fps GPU Burn (`forgeWebviewEntry.ts`, `forgeWebviewPanel.ts`)**: Added `document.hidden` + `panel.onDidChangeViewState` visibility pause, switched to `low-power` WebGL (`pixelRatio <= 1.5`, `antialias: false`), and added idle FPS throttling so background Webview tabs burn `0%` GPU.
+- **Killed 1.2s `getComputedStyle()` Full-Workbench Reflow Poll (`workbench3dEntry.ts`)**: Replaced periodic polling with an event-driven `MutationObserver` on `class`/`style` attributes — zero periodic CSS recalculations.
+- **Fixed 60fps Ember Feedback Loop (`workbench3dEntry.ts`, `sashDragon3d.ts`, `horizontalSash3d.ts`, `dragon3d.ts`)**: Stopped ambient sashes from continuously emitting sparks when not hovered, removed `embers.activeCount` from locking the FPS governor at 60fps, added `EmberSystem3D` zero-upload idle early-return + O(1) swap-and-pop removal, eliminated per-frame `traverse()` & object-spread GC allocations, and added typing-burst + scroll-burst WebGL yield.
+- **Fixed O(N) Top-Level Cursor Scan & Diagnostic Storms (`goldSpineController.ts`, `fractureWeldController.ts`, `extension.ts`)**: Cached parsed brace scopes & LSP symbols per `(uri, version)` without falling through on top-level lines; debounced `onDidChangeDiagnostics` (`120ms`) with O(1) incremental error counting; cleaned up closed-document Maps and active timers on `onDidCloseTextDocument` / `dispose()`.
+
 ## [2.2.0] - 2026-12-10
 
 ### Removed

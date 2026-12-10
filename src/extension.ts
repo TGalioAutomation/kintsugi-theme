@@ -26,6 +26,9 @@ export function activate(context: vscode.ExtensionContext): void {
   const forgePanel = new ForgeWebviewPanel(context.extensionPath);
   let lastFractureCount = 0;
   let lastWeldCount = 0;
+  let cachedThemeProfile: KintsugiThemeProfile = getActiveThemeProfile();
+  let cachedSpineEnabled = true;
+  let saveFlashTimer: NodeJS.Timeout | undefined;
 
   const statusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 120);
   statusItem.command = 'kintsugi.openControlCenter';
@@ -45,6 +48,8 @@ export function activate(context: vscode.ExtensionContext): void {
     const showStatusBar = themeGate && cfg.get<boolean>('statusBar.enabled', true);
 
     const themeProfile = getActiveThemeProfile();
+    cachedThemeProfile = themeProfile;
+    cachedSpineEnabled = spineEnabled;
     goldSpine.configure({
       enabled: spineEnabled,
       dimInactiveCode,
@@ -59,7 +64,7 @@ export function activate(context: vscode.ExtensionContext): void {
     });
 
     if (showStatusBar) {
-      renderStatusBar(statusItem, fractureWeld.getStats(), spineEnabled);
+      renderStatusBar(statusItem, fractureWeld.getStats(), cachedSpineEnabled);
       statusItem.show();
     } else {
       statusItem.hide();
@@ -71,12 +76,11 @@ export function activate(context: vscode.ExtensionContext): void {
     stats: TelemetryStats,
     spineEnabled: boolean
   ): void => {
-    const profile = getActiveThemeProfile();
     const spineLabel = spineEnabled ? 'Spine Active' : 'Spine Standby';
     const seamWord = stats.goldSeamsWelded === 1 ? 'seam' : 'seams';
     const fracWord = stats.activeFractures === 1 ? 'fracture' : 'fractures';
     item.text = `$(sparkle) ${spineLabel} · ${stats.goldSeamsWelded} ${seamWord} · ${stats.activeFractures} ${fracWord}`;
-    item.color = stats.activeFractures > 0 ? profile.error : profile.accentBright;
+    item.color = stats.activeFractures > 0 ? cachedThemeProfile.error : cachedThemeProfile.accentBright;
   };
 
   context.subscriptions.push(
@@ -85,9 +89,7 @@ export function activate(context: vscode.ExtensionContext): void {
     forgePanel,
     statusItem,
     fractureWeld.onStatsChanged((stats) => {
-      const cfg = vscode.workspace.getConfiguration('kintsugi');
-      const spineEnabled = cfg.get<boolean>('goldSpine.enabled', true);
-      renderStatusBar(statusItem, stats, spineEnabled);
+      renderStatusBar(statusItem, stats, cachedSpineEnabled);
 
       // Live-sync real editor diagnostics to the Three.js 3D Forge stage
       if (stats.goldSeamsWelded > lastWeldCount) {
@@ -105,21 +107,27 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.onDidChangeTextEditorSelection((event) => {
       goldSpine.scheduleRefresh(event.textEditor);
     }),
+    vscode.workspace.onDidCloseTextDocument((doc) => {
+      goldSpine.handleDocumentClosed(doc.uri);
+      fractureWeld.handleDocumentClosed(doc.uri);
+    }),
     vscode.workspace.onDidSaveTextDocument(() => {
       forgePanel.notifyEvent('save');
-      const prevText = statusItem.text;
+      if (saveFlashTimer) {
+        clearTimeout(saveFlashTimer);
+      }
       statusItem.text = '$(flame) FORGED IN 24K GOLD';
       statusItem.color = '#FFF4C2';
-      setTimeout(() => {
-        const cfg = vscode.workspace.getConfiguration('kintsugi');
-        const spineEnabled = cfg.get<boolean>('goldSpine.enabled', true);
-        if (statusItem.text === '$(flame) FORGED IN 24K GOLD') {
-          renderStatusBar(statusItem, fractureWeld.getStats(), spineEnabled);
-        } else {
-          statusItem.text = prevText;
-        }
+      saveFlashTimer = setTimeout(() => {
+        saveFlashTimer = undefined;
+        renderStatusBar(statusItem, fractureWeld.getStats(), cachedSpineEnabled);
       }, 1100);
     }),
+    {
+      dispose: () => {
+        if (saveFlashTimer) clearTimeout(saveFlashTimer);
+      },
+    },
     vscode.languages.onDidChangeDiagnostics((event) => {
       fractureWeld.handleDiagnosticsChange(event);
     }),
@@ -230,7 +238,7 @@ export function activate(context: vscode.ExtensionContext): void {
         },
         {
           label: '$(layers) Enable Full Surface Shader Overlay (Opt-In)',
-          description: 'Continuous Gold Spine canvas + 90° Status Bar conduit + veins',
+          description: 'Lightweight Three.js 3D sash guardian, horizontal wave & Cmd+S save seal',
           action: 'enableOverlay',
         },
         {

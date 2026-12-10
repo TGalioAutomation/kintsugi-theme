@@ -18,14 +18,19 @@ export class FractureWeldController implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
 
   private readonly previousErrorLines = new Map<string, Set<number>>();
+  private readonly errorCountByUri = new Map<string, number>();
   private readonly activeWeldFlashLines = new Map<string, Set<number>>();
   private readonly cooledScars = new Map<string, Map<number, GoldScarEntry>>();
   private readonly demoErrorLines = new Map<string, Set<number>>();
+  private readonly pendingDiagnosticUris = new Map<string, vscode.Uri>();
+  private readonly activeTimers = new Set<NodeJS.Timeout>();
 
   private enabled = true;
   private inlineTelemetry = true;
   private scarDurationMs = 45 * 60 * 1000;
   private totalGoldSeamsWelded = 0;
+  private totalActiveErrors = 0;
+  private diagDebounceTimer: NodeJS.Timeout | undefined;
 
   private readonly onStatsChangedEmitter = new vscode.EventEmitter<TelemetryStats>();
   public readonly onStatsChanged = this.onStatsChangedEmitter.event;
@@ -81,6 +86,9 @@ export class FractureWeldController implements vscode.Disposable {
     this.cleanupInterval = setInterval(() => {
       this.pruneExpiredScars();
     }, 60_000);
+
+    // Seed incremental error count map once at startup
+    this.seedInitialDiagnostics();
   }
 
   public configure(options: {
@@ -100,24 +108,41 @@ export class FractureWeldController implements vscode.Disposable {
     this.emitStats();
   }
 
-  public getStats(): TelemetryStats {
-    let activeFractures = 0;
+  private seedInitialDiagnostics(): void {
+    this.errorCountByUri.clear();
+    this.totalActiveErrors = 0;
     for (const [uri, diagnostics] of vscode.languages.getDiagnostics()) {
-      const key = uri.toString();
-      for (const diag of diagnostics) {
-        if (diag.severity === vscode.DiagnosticSeverity.Error) {
-          activeFractures += 1;
+      let count = 0;
+      for (let i = 0; i < diagnostics.length; i++) {
+        if (diagnostics[i].severity === vscode.DiagnosticSeverity.Error) {
+          count += 1;
         }
       }
-      const demo = this.demoErrorLines.get(key);
-      if (demo) {
-        activeFractures += demo.size;
+      if (count > 0) {
+        this.errorCountByUri.set(uri.toString(), count);
+        this.totalActiveErrors += count;
       }
     }
+  }
+
+  public getStats(): TelemetryStats {
+    let demoCount = 0;
+    for (const set of this.demoErrorLines.values()) {
+      demoCount += set.size;
+    }
     return {
-      activeFractures,
+      activeFractures: this.totalActiveErrors + demoCount,
       goldSeamsWelded: this.totalGoldSeamsWelded,
     };
+  }
+
+  public handleDocumentClosed(uri: vscode.Uri): void {
+    const key = uri.toString();
+    this.previousErrorLines.delete(key);
+    this.activeWeldFlashLines.delete(key);
+    this.cooledScars.delete(key);
+    this.demoErrorLines.delete(key);
+    this.pendingDiagnosticUris.delete(key);
   }
 
   public handleDiagnosticsChange(event: vscode.DiagnosticChangeEvent): void {
@@ -125,11 +150,37 @@ export class FractureWeldController implements vscode.Disposable {
       return;
     }
 
-    for (const uri of event.uris) {
-      this.processUriDiagnostics(uri);
+    for (let i = 0; i < event.uris.length; i++) {
+      const uri = event.uris[i];
+      this.pendingDiagnosticUris.set(uri.toString(), uri);
     }
 
-    this.refreshAllVisibleEditors();
+    // Batch rapid LSP diagnostic storms (120ms debounce) instead of repainting 50x/sec
+    if (this.diagDebounceTimer) {
+      clearTimeout(this.diagDebounceTimer);
+    }
+    this.diagDebounceTimer = setTimeout(() => {
+      this.diagDebounceTimer = undefined;
+      this.flushPendingDiagnostics();
+    }, 120);
+  }
+
+  private flushPendingDiagnostics(): void {
+    if (this.pendingDiagnosticUris.size === 0) return;
+
+    const changedKeys = new Set<string>();
+    for (const [key, uri] of this.pendingDiagnosticUris.entries()) {
+      changedKeys.add(key);
+      this.processUriDiagnostics(uri);
+    }
+    this.pendingDiagnosticUris.clear();
+
+    // Only re-render visible editors whose URI actually received diagnostic changes
+    for (const editor of vscode.window.visibleTextEditors) {
+      if (changedKeys.has(editor.document.uri.toString())) {
+        this.renderEditor(editor);
+      }
+    }
     this.emitStats();
   }
 
@@ -164,7 +215,8 @@ export class FractureWeldController implements vscode.Disposable {
     this.renderEditor(editor);
     this.emitStats();
 
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      this.activeTimers.delete(timer);
       const currentDemo = this.demoErrorLines.get(key);
       if (currentDemo) {
         currentDemo.delete(line);
@@ -173,17 +225,30 @@ export class FractureWeldController implements vscode.Disposable {
       this.refreshAllVisibleEditors();
       this.emitStats();
     }, 1100);
+    this.activeTimers.add(timer);
   }
 
   private processUriDiagnostics(uri: vscode.Uri): void {
     const key = uri.toString();
     const diagnostics = vscode.languages.getDiagnostics(uri);
     const currentErrors = new Set<number>();
+    let errorCount = 0;
 
-    for (const diag of diagnostics) {
+    for (let i = 0; i < diagnostics.length; i++) {
+      const diag = diagnostics[i];
       if (diag.severity === vscode.DiagnosticSeverity.Error) {
+        errorCount += 1;
         currentErrors.add(diag.range.start.line);
       }
+    }
+
+    // Update O(1) incremental workspace error counter
+    const prevCount = this.errorCountByUri.get(key) ?? 0;
+    this.totalActiveErrors += errorCount - prevCount;
+    if (errorCount > 0) {
+      this.errorCountByUri.set(key, errorCount);
+    } else {
+      this.errorCountByUri.delete(key);
     }
 
     const prevErrors = this.previousErrorLines.get(key);
@@ -203,7 +268,11 @@ export class FractureWeldController implements vscode.Disposable {
       }
     }
 
-    this.previousErrorLines.set(key, currentErrors);
+    if (currentErrors.size > 0) {
+      this.previousErrorLines.set(key, currentErrors);
+    } else {
+      this.previousErrorLines.delete(key);
+    }
   }
 
   private triggerGoldWeld(uriKey: string, line: number): void {
@@ -216,10 +285,14 @@ export class FractureWeldController implements vscode.Disposable {
     }
     flashSet.add(line);
 
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      this.activeTimers.delete(timer);
       const currentFlash = this.activeWeldFlashLines.get(uriKey);
       if (currentFlash) {
         currentFlash.delete(line);
+        if (currentFlash.size === 0) {
+          this.activeWeldFlashLines.delete(uriKey);
+        }
       }
 
       let scarMap = this.cooledScars.get(uriKey);
@@ -235,6 +308,7 @@ export class FractureWeldController implements vscode.Disposable {
       this.refreshAllVisibleEditors();
       this.emitStats();
     }, 950);
+    this.activeTimers.add(timer);
   }
 
   private renderEditor(editor: vscode.TextEditor): void {
@@ -354,6 +428,13 @@ export class FractureWeldController implements vscode.Disposable {
 
   public dispose(): void {
     clearInterval(this.cleanupInterval);
+    if (this.diagDebounceTimer) {
+      clearTimeout(this.diagDebounceTimer);
+    }
+    for (const t of this.activeTimers) {
+      clearTimeout(t);
+    }
+    this.activeTimers.clear();
     for (const d of this.disposables) {
       d.dispose();
     }

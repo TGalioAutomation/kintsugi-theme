@@ -92,10 +92,7 @@ export function findEnclosingScope(lines: readonly string[], cursorLine: number)
   return findIndentationScope(lines, cursorLine);
 }
 
-export function findEnclosingBraceScope(
-  lines: readonly string[],
-  cursorLine: number
-): LineScope | null {
+export function extractBraceScopes(lines: readonly string[]): LineScope[] {
   const cleaned = stripNonCode(lines);
   const stack: number[] = [];
   const scopes: LineScope[] = [];
@@ -115,8 +112,16 @@ export function findEnclosingBraceScope(
     }
   }
 
+  return scopes;
+}
+
+export function findSmallestScope(
+  scopes: readonly LineScope[],
+  cursorLine: number
+): LineScope | null {
   let best: LineScope | null = null;
-  for (const scope of scopes) {
+  for (let i = 0; i < scopes.length; i++) {
+    const scope = scopes[i];
     if (cursorLine >= scope.startLine && cursorLine <= scope.endLine) {
       const span = scope.endLine - scope.startLine;
       if (!best || span < best.endLine - best.startLine) {
@@ -124,8 +129,14 @@ export function findEnclosingBraceScope(
       }
     }
   }
-
   return best;
+}
+
+export function findEnclosingBraceScope(
+  lines: readonly string[],
+  cursorLine: number
+): LineScope | null {
+  return findSmallestScope(extractBraceScopes(lines), cursorLine);
 }
 
 function getIndent(line: string): number {

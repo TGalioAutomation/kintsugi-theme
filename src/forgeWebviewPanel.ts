@@ -43,6 +43,12 @@ export class ForgeWebviewPanel implements vscode.Disposable {
         if (this.lastTheme) this.notifyTheme(this.lastTheme);
       }, 250);
     }
+    this.panel.onDidChangeViewState((e) => {
+      void this.panel?.webview.postMessage({
+        type: 'visibility',
+        visible: e.webviewPanel.visible,
+      });
+    });
     this.panel.onDidDispose(() => {
       this.panel = undefined;
     });

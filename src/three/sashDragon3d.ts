@@ -77,6 +77,8 @@ export class HelicalSashDragon3D {
   private readonly bodyMesh: THREE.Mesh;
   private readonly crestLine: THREE.LineSegments;
   private readonly headGroup: THREE.Group;
+  private readonly headTintMaterials: THREE.MeshBasicMaterial[] = [];
+  private readonly headAllMaterials: THREE.MeshBasicMaterial[] = [];
   private readonly whiskerL: THREE.Line;
   private readonly whiskerR: THREE.Line;
 
@@ -177,6 +179,17 @@ export class HelicalSashDragon3D {
 
     // Sculpted 3D Guardian Head + Antlers + Flowing Whiskers
     this.headGroup = this.buildHead(this.scale);
+    this.headGroup.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        const mat = obj.material as THREE.MeshBasicMaterial;
+        if (!this.headAllMaterials.includes(mat)) {
+          this.headAllMaterials.push(mat);
+          if (mat.color.getHex() !== 0xffffff) {
+            this.headTintMaterials.push(mat);
+          }
+        }
+      }
+    });
     this.whiskerL = this.buildWhisker();
     this.whiskerR = this.buildWhisker();
     this.headGroup.add(this.whiskerL, this.whiskerR);
@@ -262,15 +275,12 @@ export class HelicalSashDragon3D {
     (this.whiskerR.material as THREE.LineBasicMaterial).color.copy(palette.accent);
     (this.whiskerR.material as THREE.LineBasicMaterial).blending = blending;
 
-    this.headGroup.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        const m = obj.material as THREE.MeshBasicMaterial;
-        m.blending = blending;
-        if (m.color.getHex() !== 0xffffff) {
-          m.color.copy(palette.accentHot);
-        }
-      }
-    });
+    for (const m of this.headAllMaterials) {
+      m.blending = blending;
+    }
+    for (const m of this.headTintMaterials) {
+      m.color.copy(palette.accentHot);
+    }
   }
 
   public update(dt: number, nowSec: number, bounds: SashBoundsWorld, embers: EmberSystem3D): void {
@@ -319,19 +329,17 @@ export class HelicalSashDragon3D {
 
     const headDepthFade = THREE.MathUtils.smoothstep(this.spine[0].z, -radius * 1.1, radius * 0.85);
     const headOpacity = THREE.MathUtils.lerp(0.35, 0.96, headDepthFade);
-    this.headGroup.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        (obj.material as THREE.MeshBasicMaterial).opacity = headOpacity;
-      }
-    });
+    for (let i = 0; i < this.headAllMaterials.length; i++) {
+      this.headAllMaterials[i].opacity = headOpacity;
+    }
 
     this.animateWhisker(this.whiskerL, 1, nowSec, headOpacity);
     this.animateWhisker(this.whiskerR, -1, nowSec + 0.8, headOpacity);
 
-    // Shed delicate molten gold sparks while coiling (more sparks when hovering sash!)
-    if (Math.random() < (bounds.hovered ? 0.55 : 0.14)) {
-      const pick = this.spine[Math.floor(Math.random() * 14)];
-      embers.emit(pick, bounds.hovered ? 1.0 : 0.55);
+    // Only emit sparks on active hover/drag so idle embers stay 0 (zero GPU idle load!)
+    if (bounds.hovered && Math.random() < 0.35) {
+      const pick = this.spine[Math.floor(Math.random() * 10)];
+      embers.emit(pick, 0.95);
     }
   }
 

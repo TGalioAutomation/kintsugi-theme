@@ -129,8 +129,8 @@ const MONOLITH_FRAGMENT = /* glsl */ `
   let width = container.clientWidth || window.innerWidth;
   let height = container.clientHeight || window.innerHeight;
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(width, height);
   renderer.setClearColor(0x050608, 1);
   container.appendChild(renderer.domElement);
@@ -266,9 +266,13 @@ const MONOLITH_FRAGMENT = /* glsl */ `
     }
   });
 
+  let panelVisible = true;
+  let lastPointerMoveAt = performance.now();
+
   window.addEventListener(
     'pointermove',
     (e) => {
+      lastPointerMoveAt = performance.now();
       mouseNdc.x = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
       mouseNdc.y = -(e.clientY / Math.max(1, window.innerHeight)) * 2 + 1;
     },
@@ -296,6 +300,7 @@ const MONOLITH_FRAGMENT = /* glsl */ `
     const msg = event.data as
       | {
           type?: string;
+          visible?: boolean;
           name?: string;
           element?: string;
           accent?: string;
@@ -305,7 +310,9 @@ const MONOLITH_FRAGMENT = /* glsl */ `
         }
       | undefined;
     if (!msg?.type) return;
-    if (msg.type === 'theme') {
+    if (msg.type === 'visibility') {
+      panelVisible = Boolean(msg.visible);
+    } else if (msg.type === 'theme') {
       applyThemePalette(msg);
     } else if (msg.type === 'dragon') {
       summonDragon();
@@ -330,12 +337,24 @@ const MONOLITH_FRAGMENT = /* glsl */ `
   // Launch an introductory 3D Golden Dragon sweep on stage open
   setTimeout(() => summonDragon(new THREE.Vector3(-130, -15, 22)), 250);
 
-  let prevTime = performance.now() * 0.001;
+  let prevRenderMs = performance.now();
+  const spineBounds = { pillarX: -193, topY: 132, bottomY: -132, hovered: false };
+  const horizonBounds = { leftX: -185, rightX: 222, barY: -98, hovered: false };
+
   function animate(): void {
     requestAnimationFrame(animate);
-    const nowSec = performance.now() * 0.001;
-    const dt = Math.min(0.05, Math.max(0.001, nowSec - prevTime));
-    prevTime = nowSec;
+    // Pause GPU completely when Webview tab is hidden or window minimized!
+    if (document.hidden || !panelVisible) return;
+
+    const nowMs = performance.now();
+    const hasBurst = dragons.length > 0 || shockwaves.activeCount > 0;
+    const isIdle = !hasBurst && nowMs - lastPointerMoveAt > 6000;
+    const minIntervalMs = hasBurst ? 16 : isIdle ? 50 : 33;
+    if (nowMs - prevRenderMs < minIntervalMs) return;
+
+    const dt = Math.min(0.05, Math.max(0.001, (nowMs - prevRenderMs) * 0.001));
+    prevRenderMs = nowMs;
+    const nowSec = nowMs * 0.001;
 
     slabUniforms.uTime.value = nowSec;
     slabUniforms.uFracture.value += (targetFracture - slabUniforms.uFracture.value) * 0.06;
@@ -346,23 +365,12 @@ const MONOLITH_FRAGMENT = /* glsl */ `
     monolith.rotation.y += (mouseNdc.x * 0.22 - monolith.rotation.y) * 0.06;
     monolith.rotation.x += (-mouseNdc.y * 0.14 - monolith.rotation.x) * 0.06;
 
-    // Update the Helical Guardian Dragon coiling up & down the monolith's Gold Spine pillar
-    const nearSpine = mouseNdc.x < -0.45;
-    spineGuardian.update(
-      dt,
-      nowSec,
-      { pillarX: -193, topY: 132, bottomY: -132, hovered: nearSpine },
-      embers
-    );
+    // Update the Helical Guardian Dragon & Horizontal Horizon Wave with zero heap allocs
+    spineBounds.hovered = mouseNdc.x < -0.45;
+    spineGuardian.update(dt, nowSec, spineBounds, embers);
 
-    // Update the 3D Horizontal Molten Horizon Wave gliding across the monolith's lower divider
-    const nearHorizon = mouseNdc.y < -0.35;
-    horizonWave.update(
-      dt,
-      nowSec,
-      { leftX: -185, rightX: 222, barY: -98, hovered: nearHorizon },
-      embers
-    );
+    horizonBounds.hovered = mouseNdc.y < -0.35;
+    horizonWave.update(dt, nowSec, horizonBounds, embers);
 
     for (let i = dragons.length - 1; i >= 0; i--) {
       const alive = dragons[i].update(dt, nowSec, embers);

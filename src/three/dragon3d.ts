@@ -88,7 +88,7 @@ interface EmberParticle {
 }
 
 export class EmberSystem3D {
-  private readonly maxParticles = 320;
+  private readonly maxParticles = 200;
   private readonly particles: EmberParticle[] = [];
   private readonly positions: Float32Array;
   private readonly sizes: Float32Array;
@@ -96,6 +96,7 @@ export class EmberSystem3D {
   private readonly geometry: THREE.BufferGeometry;
   private readonly material: THREE.ShaderMaterial;
   public readonly points: THREE.Points;
+  private gpuDirty = false;
 
   constructor() {
     this.positions = new Float32Array(this.maxParticles * 3);
@@ -121,6 +122,7 @@ export class EmberSystem3D {
 
     this.points = new THREE.Points(this.geometry, this.material);
     this.points.frustumCulled = false;
+    this.points.visible = false;
   }
 
   public setColors(main: THREE.Color, hot: THREE.Color, isLight = false): void {
@@ -129,10 +131,13 @@ export class EmberSystem3D {
     this.material.blending = isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
   }
 
-  public burst(origin: THREE.Vector3, count = 42, speed = 2.6): void {
+  public burst(origin: THREE.Vector3, count = 32, speed = 2.6): void {
+    this.points.visible = true;
+    this.gpuDirty = true;
     for (let i = 0; i < count; i++) {
       if (this.particles.length >= this.maxParticles) {
-        this.particles.shift();
+        this.particles[0] = this.particles[this.particles.length - 1];
+        this.particles.pop();
       }
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
@@ -145,27 +150,34 @@ export class EmberSystem3D {
         vy: Math.sin(phi) * Math.sin(theta) * spd,
         vz: Math.cos(phi) * spd,
         life: 1,
-        decay: 0.014 + Math.random() * 0.018,
-        size: 5 + Math.random() * 9,
+        decay: 0.016 + Math.random() * 0.018,
+        size: 5 + Math.random() * 8,
       });
     }
   }
 
-  public emit(pos: THREE.Vector3, alphaScale = 1): void {
+  public emitXYZ(x: number, y: number, z: number, alphaScale = 1): void {
+    this.points.visible = true;
+    this.gpuDirty = true;
     if (this.particles.length >= this.maxParticles) {
-      this.particles.shift();
+      this.particles[0] = this.particles[this.particles.length - 1];
+      this.particles.pop();
     }
     this.particles.push({
-      x: pos.x + (Math.random() - 0.5) * 8,
-      y: pos.y + (Math.random() - 0.5) * 8,
-      z: pos.z + (Math.random() - 0.5) * 8,
+      x: x + (Math.random() - 0.5) * 8,
+      y: y + (Math.random() - 0.5) * 8,
+      z: z + (Math.random() - 0.5) * 8,
       vx: (Math.random() - 0.5) * 0.7,
       vy: 0.25 + Math.random() * 0.65,
       vz: (Math.random() - 0.5) * 0.7,
       life: 0.85 * alphaScale,
-      decay: 0.02 + Math.random() * 0.015,
+      decay: 0.024 + Math.random() * 0.015,
       size: 4 + Math.random() * 6,
     });
+  }
+
+  public emit(pos: THREE.Vector3, alphaScale = 1): void {
+    this.emitXYZ(pos.x, pos.y, pos.z, alphaScale);
   }
 
   public get activeCount(): number {
@@ -173,6 +185,15 @@ export class EmberSystem3D {
   }
 
   public update(dt: number): void {
+    // Zero GPU buffer uploads when no particles exist!
+    if (this.particles.length === 0) {
+      if (!this.gpuDirty) return;
+      this.gpuDirty = false;
+      this.points.visible = false;
+      this.geometry.setDrawRange(0, 0);
+      return;
+    }
+
     const scale = dt * 60;
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
@@ -184,27 +205,31 @@ export class EmberSystem3D {
       p.vz *= 0.965;
       p.life -= p.decay * scale;
       if (p.life <= 0) {
-        this.particles.splice(i, 1);
+        // O(1) swap-and-pop removal instead of O(N) splice
+        const last = this.particles.length - 1;
+        if (i !== last) {
+          this.particles[i] = this.particles[last];
+        }
+        this.particles.pop();
       }
     }
 
-    for (let i = 0; i < this.maxParticles; i++) {
-      if (i < this.particles.length) {
-        const p = this.particles[i];
-        this.positions[i * 3] = p.x;
-        this.positions[i * 3 + 1] = p.y;
-        this.positions[i * 3 + 2] = p.z;
-        this.sizes[i] = p.size * p.life;
-        this.alphas[i] = p.life;
-      } else {
-        this.alphas[i] = 0;
-        this.sizes[i] = 0;
-      }
+    const count = this.particles.length;
+    for (let i = 0; i < count; i++) {
+      const p = this.particles[i];
+      this.positions[i * 3] = p.x;
+      this.positions[i * 3 + 1] = p.y;
+      this.positions[i * 3 + 2] = p.z;
+      this.sizes[i] = p.size * p.life;
+      this.alphas[i] = p.life;
     }
 
+    this.geometry.setDrawRange(0, count);
+    this.points.visible = count > 0;
     (this.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     (this.geometry.attributes.aSize as THREE.BufferAttribute).needsUpdate = true;
     (this.geometry.attributes.aAlpha as THREE.BufferAttribute).needsUpdate = true;
+    this.gpuDirty = count > 0;
   }
 
   public dispose(): void {

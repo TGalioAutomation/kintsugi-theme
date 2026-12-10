@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { findEnclosingScope } from '../src/scopeDetector';
+import { extractBraceScopes, findEnclosingScope, findSmallestScope } from '../src/scopeDetector';
 import { KINTSUGI_THEME_PROFILES } from '../src/themeRegistry';
 
 function hexToLinearRgb(hex: string): [number, number, number] {
@@ -144,15 +144,44 @@ describe('The 13 Elements Collection — Schema & WCAG 2.2 AA/AAA Contrast Audit
   }
 });
 
-describe('3D Overlay Bundle Verification', () => {
-  it('bundles lightweight Three.js 3D overlay without click-on-line dragon or heavy Canvas2D veins', () => {
+describe('Performance & 3D Bundle Anti-Regression Audit', () => {
+  it('parses a 2000-line file once and serves 1000 cached cursor lookups in < 40ms', () => {
+    const lines: string[] = [];
+    for (let fn = 0; fn < 200; fn++) {
+      lines.push(`export function fn_${fn}(x: number) {`);
+      for (let k = 0; k < 8; k++) {
+        lines.push(`  const v${k} = x + ${k};`);
+      }
+      lines.push('}');
+    }
+
+    const t0 = performance.now();
+    const scopes = extractBraceScopes(lines);
+    expect(scopes.length).toBe(200);
+    for (let i = 0; i < 1000; i++) {
+      const hit = findSmallestScope(scopes, (i * 7) % lines.length);
+      expect(hit).not.toBeNull();
+    }
+    const elapsedMs = performance.now() - t0;
+    expect(elapsedMs).toBeLessThan(40);
+  });
+
+  it('bundles lightweight Three.js 3D overlay with MutationObserver and without click-dragon or Canvas2D veins', () => {
     const bundlePath = path.resolve(process.cwd(), 'overlay', 'kintsugi-3d-overlay.js');
     const code = fs.readFileSync(bundlePath, 'utf8');
     expect(code).not.toContain('kintsugi-replica-canvas');
     expect(code).not.toContain('mousedown');
+    expect(code).toContain('MutationObserver');
     expect(code).toContain('.monaco-sash.vertical');
     expect(code).toContain('.monaco-sash.horizontal');
     expect(code).toContain('--vscode-tab-activeBorderTop');
     expect(code).toContain('wheel');
+  });
+
+  it('pauses 3D Forge Webview GPU rendering when hidden', () => {
+    const webviewBundle = path.resolve(process.cwd(), 'dist', 'forge-webview.js');
+    const code = fs.readFileSync(webviewBundle, 'utf8');
+    expect(code).toContain('document.hidden');
+    expect(code).toContain('visibility');
   });
 });

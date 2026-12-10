@@ -233,10 +233,10 @@ export class HorizontalSashWave3D {
     this.serpentMat.uniforms.uTime.value = nowSec;
     this.serpentMat.uniforms.uBoost.value = this.smoothBoost;
 
-    // Emit molten sparks along the horizontal bar (bursts when hovered/dragged!)
-    if (Math.random() < (bounds.hovered ? 0.55 : 0.1)) {
+    // Emit molten sparks strictly on hover/drag (zero Vector3 heap allocation, zero idle GPU burn)
+    if (bounds.hovered && Math.random() < 0.35) {
       const headX = centerX + Math.sin(this.sweepPhase) * halfSpan;
-      embers.emit(new THREE.Vector3(headX, bounds.barY, 4), bounds.hovered ? 1.0 : 0.5);
+      embers.emitXYZ(headX, bounds.barY, 4, 0.95);
     }
   }
 

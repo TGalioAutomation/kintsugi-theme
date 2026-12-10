@@ -11,11 +11,27 @@ declare global {
   }
 }
 
+interface MutableSashBounds {
+  pillarX: number;
+  topY: number;
+  bottomY: number;
+  hovered: boolean;
+  calmFactor: number;
+}
+
+interface MutableHorizBounds {
+  leftX: number;
+  rightX: number;
+  barY: number;
+  hovered: boolean;
+}
+
 // ============================================================================
-// KINTSUGI v2.1 — Zero-Lag Lightweight Three.js Workbench Overlay
-// - Single 1x-DPR WebGL layer (no stacked Canvas2D, no branching veins over code)
-// - Smart FPS governor: 60fps on click/save bursts, 30fps ambient, yields on scroll
-// - Lazy DOM sash polling (resize/mouseup/1500ms) -> zero layout thrashing
+// KINTSUGI v2.3 — Audited Zero-Lag Three.js Workbench Overlay
+// - Event-driven MutationObserver theme sync (zero periodic getComputedStyle!)
+// - Zero per-frame heap allocations & zero idle GPU particle buffer uploads
+// - Smart FPS governor: 60fps Save Seal burst, 28fps ambient, 10fps idle
+// - Instant yield during scroll & fast typing so editor stays locked smooth
 // ============================================================================
 (function initKintsugi3DOverlay() {
   if (window.__KINTSUGI_3D_OVERLAY_ACTIVE__) return;
@@ -37,7 +53,6 @@ declare global {
     return;
   }
 
-  // Keep pixelRatio at 1.0 to cut Retina GPU fill-rate by 4x (zero editor stutter)
   renderer.setPixelRatio(1);
   renderer.setSize(width, height);
   renderer.setClearColor(0x000000, 0);
@@ -71,13 +86,48 @@ declare global {
   const shockwaves = new ForgeShockwaveSystem3D();
   scene.add(shockwaves.group);
 
-  // Keep ambient 3D pillars ultra-lean (1 primary vertical sash + 1 primary horizontal sash)
   const MAX_SASH_DRAGONS = 1;
   const MAX_HORIZ_WAVES = 1;
   const sashDragons: HelicalSashDragon3D[] = [];
   const horizWaves: HorizontalSashWave3D[] = [];
-  let activeSashes: SashBoundsWorld[] = [];
-  let activeHorizSashes: HorizontalSashBoundsWorld[] = [];
+  let activeSashes: MutableSashBounds[] = [];
+  let activeHorizSashes: MutableHorizBounds[] = [];
+
+  function syncPaletteNow(): void {
+    activePalette = sampleWorkbenchPalette();
+    embers.setColors(activePalette.accent, activePalette.accentHot, activePalette.isLight);
+    for (let i = 0; i < sashDragons.length; i++) {
+      sashDragons[i].setPalette(activePalette);
+    }
+    for (let i = 0; i < horizWaves.length; i++) {
+      horizWaves[i].setPalette(activePalette);
+    }
+  }
+
+  // Event-driven MutationObserver replaces 1.2s periodic getComputedStyle() polling!
+  let paletteTimer: number | undefined;
+  const schedulePaletteSync = (): void => {
+    if (paletteTimer !== undefined) {
+      window.clearTimeout(paletteTimer);
+    }
+    paletteTimer = window.setTimeout(() => {
+      paletteTimer = undefined;
+      syncPaletteNow();
+    }, 140);
+  };
+
+  const themeObserver = new MutationObserver(schedulePaletteSync);
+  themeObserver.observe(document.body, {
+    attributes: true,
+    attributeFilter: ['class', 'style'],
+  });
+  const wbNode = document.querySelector('.monaco-workbench');
+  if (wbNode) {
+    themeObserver.observe(wbNode, {
+      attributes: true,
+      attributeFilter: ['class', 'style'],
+    });
+  }
 
   function syncSashDragonPool(count: number): void {
     const target = Math.min(MAX_SASH_DRAGONS, count);
@@ -117,8 +167,8 @@ declare global {
   let mouseY = height * 0.5;
   let lastActivityAt = performance.now();
   let lastScrollAt = 0;
+  let lastTypingAt = 0;
   let lastDomPoll = 0;
-  let lastPalettePoll = 0;
   let typingHeat = 0;
   let forceDomRefresh = true;
 
@@ -133,26 +183,30 @@ declare global {
     return screenToWorld(width * 0.5, height * 0.45, 10);
   }
 
-  // Only trigger heavy 3D pulse on Cmd+S (no per-keystroke DOM queries while fast-typing!)
   window.addEventListener(
     'keydown',
     (e) => {
-      lastActivityAt = performance.now();
-      typingHeat = Math.min(1.2, typingHeat + 0.12);
+      const now = performance.now();
+      lastActivityAt = now;
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
         const active = document.activeElement as HTMLElement | null;
         if (active && active.closest && active.closest('.part.editor')) {
           const origin = getCaretWorldPos();
           shockwaves.trigger(origin, { radius: 240, isSaveSeal: true, palette: activePalette });
-          embers.burst(origin, 26, 3.2);
+          embers.burst(origin, 24, 3.2);
         }
+        return;
+      }
+
+      if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+        lastTypingAt = now;
+        typingHeat = Math.min(1.2, typingHeat + 0.14);
       }
     },
     { passive: true }
   );
 
-  // Yield WebGL ticks briefly while wheel-scrolling so Monaco scrolling stays silky smooth
   window.addEventListener(
     'wheel',
     () => {
@@ -191,26 +245,13 @@ declare global {
     { passive: true }
   );
 
-  function pollWorkbench(now: number): void {
-    if (now - lastPalettePoll > 1200) {
-      lastPalettePoll = now;
-      activePalette = sampleWorkbenchPalette();
-      embers.setColors(activePalette.accent, activePalette.accentHot, activePalette.isLight);
-      for (const guardian of sashDragons) {
-        guardian.setPalette(activePalette);
-      }
-      for (const wave of horizWaves) {
-        wave.setPalette(activePalette);
-      }
-    }
-
-    if (!forceDomRefresh && now - lastDomPoll < 1500) return;
+  function pollSashes(now: number): void {
+    if (!forceDomRefresh && now - lastDomPoll < 2000) return;
     forceDomRefresh = false;
     lastDomPoll = now;
 
-    // Discover primary vertical sash (`class="monaco-sash mac vertical"`)
     const sashNodes = document.querySelectorAll('.monaco-sash.vertical:not(.disabled)');
-    const discovered: SashBoundsWorld[] = [];
+    const discovered: MutableSashBounds[] = [];
     for (let i = 0; i < sashNodes.length && discovered.length < MAX_SASH_DRAGONS; i++) {
       const el = sashNodes[i] as HTMLElement;
       const r = el.getBoundingClientRect();
@@ -231,9 +272,8 @@ declare global {
     activeSashes = discovered;
     syncSashDragonPool(discovered.length);
 
-    // Discover primary horizontal sash (`class="monaco-sash mac horizontal"`)
     const hNodes = document.querySelectorAll('.monaco-sash.horizontal:not(.disabled)');
-    const discoveredH: HorizontalSashBoundsWorld[] = [];
+    const discoveredH: MutableHorizBounds[] = [];
     for (let i = 0; i < hNodes.length && discoveredH.length < MAX_HORIZ_WAVES; i++) {
       const el = hNodes[i] as HTMLElement;
       const r = el.getBoundingClientRect();
@@ -261,15 +301,18 @@ declare global {
     if (document.hidden) return;
 
     const nowMs = performance.now();
+    const hasSaveBurst = shockwaves.activeCount > 0;
 
-    // Yield immediately during active scroll bursts so editor scrolling is 100% butter-smooth
-    if (nowMs - lastScrollAt < 160) return;
+    // Yield immediately during active wheel scroll or rapid typing bursts (zero input latency!)
+    if (!hasSaveBurst && (nowMs - lastScrollAt < 180 || nowMs - lastTypingAt < 200)) {
+      return;
+    }
 
-    const hasBurst = shockwaves.activeCount > 0 || embers.activeCount > 0;
-    const isIdle = !hasBurst && nowMs - lastActivityAt > 8000;
+    const isIdle = !hasSaveBurst && embers.activeCount === 0 && nowMs - lastActivityAt > 8000;
 
-    // Frame-rate governor: 60fps on save seal bursts, 30fps ambient, 12fps idle
-    const minIntervalMs = hasBurst ? 16 : isIdle ? 80 : 33;
+    // True FPS governor (no longer trapped at 60fps by ambient embers!):
+    // 60fps only for Cmd+S Save Seal burst, 28fps ambient, 10fps idle
+    const minIntervalMs = hasSaveBurst ? 16 : isIdle ? 100 : 36;
     if (nowMs - prevRenderMs < minIntervalMs) return;
 
     const dt = Math.min(0.05, Math.max(0.001, (nowMs - prevRenderMs) * 0.001));
@@ -277,20 +320,31 @@ declare global {
     const nowSec = nowMs * 0.001;
 
     typingHeat = Math.max(0, typingHeat - dt * 0.35);
-    pollWorkbench(nowMs);
+    pollSashes(nowMs);
+
+    if (
+      sashDragons.length === 0 &&
+      horizWaves.length === 0 &&
+      !hasSaveBurst &&
+      embers.activeCount === 0
+    ) {
+      return;
+    }
 
     const calm = Math.max(0.28, 1 - typingHeat * 0.65);
 
+    // Mutate reusable bounds in place (zero per-frame object allocations)
     for (let i = 0; i < sashDragons.length && i < activeSashes.length; i++) {
       const s = activeSashes[i];
-      const hovered = Math.abs(mouseX - (s.pillarX + width * 0.5)) < 16;
-      sashDragons[i].update(dt, nowSec, { ...s, hovered, calmFactor: calm }, embers);
+      s.hovered = Math.abs(mouseX - (s.pillarX + width * 0.5)) < 16;
+      s.calmFactor = calm;
+      sashDragons[i].update(dt, nowSec, s as SashBoundsWorld, embers);
     }
 
     for (let i = 0; i < horizWaves.length && i < activeHorizSashes.length; i++) {
       const h = activeHorizSashes[i];
-      const hovered = Math.abs(mouseY - (height * 0.5 - h.barY)) < 16;
-      horizWaves[i].update(dt, nowSec, { ...h, hovered }, embers);
+      h.hovered = Math.abs(mouseY - (height * 0.5 - h.barY)) < 16;
+      horizWaves[i].update(dt, nowSec, h as HorizontalSashBoundsWorld, embers);
     }
 
     shockwaves.update(dt, nowSec);

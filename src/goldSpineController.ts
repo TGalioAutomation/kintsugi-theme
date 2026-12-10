@@ -1,9 +1,25 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { findEnclosingScope, LineScope } from './scopeDetector';
+import {
+  extractBraceScopes,
+  findEnclosingScope,
+  findSmallestScope,
+  LineScope,
+} from './scopeDetector';
 import { hexToRgba, KintsugiThemeProfile } from './themeRegistry';
 
 const MAX_LINES_FOR_BRACE_SCAN = 4000;
+
+const SCOPE_KINDS = new Set<vscode.SymbolKind>([
+  vscode.SymbolKind.Function,
+  vscode.SymbolKind.Method,
+  vscode.SymbolKind.Constructor,
+  vscode.SymbolKind.Class,
+  vscode.SymbolKind.Interface,
+  vscode.SymbolKind.Struct,
+  vscode.SymbolKind.Module,
+  vscode.SymbolKind.Namespace,
+]);
 
 export interface GoldSpineConfig {
   readonly enabled: boolean;
@@ -31,7 +47,12 @@ export class GoldSpineController implements vscode.Disposable {
   private accentBrightHex = '#F6C453';
   private activeTimer: NodeJS.Timeout | undefined;
   private lastRenderedKey = '';
-  private symbolCache: { uri: string; version: number; symbols: vscode.DocumentSymbol[] } | null = null;
+  private scopeCache: {
+    uri: string;
+    version: number;
+    symbols: vscode.DocumentSymbol[] | null;
+    braceScopes: LineScope[] | null;
+  } | null = null;
 
   constructor(private readonly extensionPath: string) {
     const gutterDir = path.join(this.extensionPath, 'media', 'gutter');
@@ -292,39 +313,58 @@ export class GoldSpineController implements vscode.Disposable {
     }
   }
 
+  public handleDocumentClosed(uri: vscode.Uri): void {
+    const uriStr = uri.toString();
+    if (this.scopeCache?.uri === uriStr) {
+      this.scopeCache = null;
+    }
+    if (this.lastRenderedKey.startsWith(`${uriStr}:`)) {
+      this.lastRenderedKey = '';
+    }
+  }
+
   private async resolveActiveScope(
     doc: vscode.TextDocument,
     cursorLine: number
   ): Promise<LineScope | null> {
     const uriStr = doc.uri.toString();
 
+    // Fast O(S) cached hit: never re-query LSP or re-scan thousands of lines while moving cursor!
     if (
-      this.symbolCache &&
-      this.symbolCache.uri === uriStr &&
-      this.symbolCache.version === doc.version
+      this.scopeCache &&
+      this.scopeCache.uri === uriStr &&
+      this.scopeCache.version === doc.version
     ) {
-      const cached = this.findTightestSymbol(this.symbolCache.symbols, cursorLine);
-      if (cached) return cached;
-    } else {
-      try {
-        const symbols = await vscode.commands.executeCommand<
-          Array<vscode.DocumentSymbol | vscode.SymbolInformation> | undefined
-        >('vscode.executeDocumentSymbolProvider', doc.uri);
-
-        if (symbols && symbols.length > 0 && 'range' in symbols[0]) {
-          const docSymbols = symbols as vscode.DocumentSymbol[];
-          this.symbolCache = { uri: uriStr, version: doc.version, symbols: docSymbols };
-          const best = this.findTightestSymbol(docSymbols, cursorLine);
-          if (best) {
-            return best;
-          }
-        }
-      } catch {
-        // Fallback cleanly to deterministic brace/indent scanner below
+      if (this.scopeCache.symbols) {
+        return this.findTightestSymbol(this.scopeCache.symbols, cursorLine);
+      }
+      if (this.scopeCache.braceScopes) {
+        return findSmallestScope(this.scopeCache.braceScopes, cursorLine);
       }
     }
 
+    // Cache miss (new file or document edited): try LSP DocumentSymbol first
+    try {
+      const symbols = await vscode.commands.executeCommand<
+        Array<vscode.DocumentSymbol | vscode.SymbolInformation> | undefined
+      >('vscode.executeDocumentSymbolProvider', doc.uri);
+
+      if (symbols && symbols.length > 0 && 'range' in symbols[0]) {
+        const docSymbols = symbols as vscode.DocumentSymbol[];
+        this.scopeCache = {
+          uri: uriStr,
+          version: doc.version,
+          symbols: docSymbols,
+          braceScopes: null,
+        };
+        return this.findTightestSymbol(docSymbols, cursorLine);
+      }
+    } catch {
+      // Fallback cleanly to cached brace scanner below
+    }
+
     if (doc.lineCount > MAX_LINES_FOR_BRACE_SCAN) {
+      this.scopeCache = { uri: uriStr, version: doc.version, symbols: null, braceScopes: [] };
       return null;
     }
 
@@ -333,6 +373,13 @@ export class GoldSpineController implements vscode.Disposable {
       lines.push(doc.lineAt(i).text);
     }
 
+    const braceScopes = extractBraceScopes(lines);
+    if (braceScopes.length > 0) {
+      this.scopeCache = { uri: uriStr, version: doc.version, symbols: null, braceScopes };
+      return findSmallestScope(braceScopes, cursorLine);
+    }
+
+    // Indentation-only language (e.g. Python/YAML without LSP symbols)
     return findEnclosingScope(lines, cursorLine);
   }
 
@@ -340,17 +387,6 @@ export class GoldSpineController implements vscode.Disposable {
     symbols: readonly vscode.DocumentSymbol[],
     cursorLine: number
   ): LineScope | null {
-    const scopeKinds = new Set<vscode.SymbolKind>([
-      vscode.SymbolKind.Function,
-      vscode.SymbolKind.Method,
-      vscode.SymbolKind.Constructor,
-      vscode.SymbolKind.Class,
-      vscode.SymbolKind.Interface,
-      vscode.SymbolKind.Struct,
-      vscode.SymbolKind.Module,
-      vscode.SymbolKind.Namespace,
-    ]);
-
     let best: LineScope | null = null;
 
     const visit = (nodes: readonly vscode.DocumentSymbol[]): void => {
@@ -358,7 +394,7 @@ export class GoldSpineController implements vscode.Disposable {
         const startLine = sym.range.start.line;
         const endLine = sym.range.end.line;
         if (cursorLine >= startLine && cursorLine <= endLine) {
-          if (scopeKinds.has(sym.kind) && endLine > startLine) {
+          if (SCOPE_KINDS.has(sym.kind) && endLine > startLine) {
             const span = endLine - startLine;
             if (!best || span < best.endLine - best.startLine) {
               best = { startLine, endLine };
