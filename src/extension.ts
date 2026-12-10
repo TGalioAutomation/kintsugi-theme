@@ -1,7 +1,6 @@
 import * as vscode from 'vscode';
 import { GoldSpineController } from './goldSpineController';
 import { FractureWeldController, TelemetryStats } from './fractureWeldController';
-import { DragonClickController } from './dragonClickController';
 import { ForgeWebviewPanel } from './forgeWebviewPanel';
 import { disableWorkbenchOverlay, enableWorkbenchOverlay } from './workbenchOverlay';
 import {
@@ -24,7 +23,6 @@ function isKintsugiThemeActive(): boolean {
 export function activate(context: vscode.ExtensionContext): void {
   const goldSpine = new GoldSpineController(context.extensionPath);
   const fractureWeld = new FractureWeldController(context.extensionPath);
-  const goldenDragon = new DragonClickController(context.extensionPath);
   const forgePanel = new ForgeWebviewPanel(context.extensionPath);
   let lastFractureCount = 0;
   let lastWeldCount = 0;
@@ -42,7 +40,6 @@ export function activate(context: vscode.ExtensionContext): void {
     const dimInactiveCode = themeGate && cfg.get<boolean>('focusMode.dimInactiveCode', false);
     const inactiveOpacity = cfg.get<number>('focusMode.inactiveOpacity', 0.62);
     const fractureEnabled = themeGate && cfg.get<boolean>('fractureWeld.enabled', true);
-    const dragonEnabled = themeGate && cfg.get<boolean>('dragon.enabled', true);
     const inlineTelemetry = cfg.get<boolean>('fractureWeld.inlineTelemetry', true);
     const scarDurationMinutes = cfg.get<number>('fractureWeld.scarDurationMinutes', 45);
     const showStatusBar = themeGate && cfg.get<boolean>('statusBar.enabled', true);
@@ -54,7 +51,6 @@ export function activate(context: vscode.ExtensionContext): void {
       inactiveOpacity,
       themeProfile,
     });
-    goldenDragon.setEnabled(dragonEnabled);
     forgePanel.notifyTheme(themeProfile);
     fractureWeld.configure({
       enabled: fractureEnabled,
@@ -86,7 +82,6 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     goldSpine,
     fractureWeld,
-    goldenDragon,
     forgePanel,
     statusItem,
     fractureWeld.onStatsChanged((stats) => {
@@ -109,10 +104,6 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.window.onDidChangeTextEditorSelection((event) => {
       goldSpine.scheduleRefresh(event.textEditor);
-      goldenDragon.handleSelectionChange(event);
-      if (event.kind === vscode.TextEditorSelectionChangeKind.Mouse) {
-        forgePanel.notifyEvent('dragon');
-      }
     }),
     vscode.workspace.onDidSaveTextDocument(() => {
       forgePanel.notifyEvent('save');
@@ -175,26 +166,6 @@ export function activate(context: vscode.ExtensionContext): void {
       );
     }),
 
-    vscode.commands.registerCommand('kintsugi.toggleGoldenDragon', async () => {
-      const cfg = vscode.workspace.getConfiguration('kintsugi');
-      const next = !cfg.get<boolean>('dragon.enabled', true);
-      await cfg.update('dragon.enabled', next, vscode.ConfigurationTarget.Global);
-      void vscode.window.showInformationMessage(
-        `KINTSUGI Golden Dragon on Editor Click: ${next ? 'Enabled' : 'Disabled'}`
-      );
-    }),
-
-    vscode.commands.registerCommand('kintsugi.summonGoldenDragon', () => {
-      const editor = vscode.window.activeTextEditor;
-      if (!editor) {
-        void vscode.window.showWarningMessage(
-          'KINTSUGI: Open any code file first to summon the Golden Dragon.'
-        );
-        return;
-      }
-      goldenDragon.summonAtCursor(editor);
-    }),
-
     vscode.commands.registerCommand('kintsugi.triggerDemoWeld', () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) {
@@ -224,7 +195,6 @@ export function activate(context: vscode.ExtensionContext): void {
       const spineOn = cfg.get<boolean>('goldSpine.enabled', true);
       const focusDimOn = cfg.get<boolean>('focusMode.dimInactiveCode', false);
       const weldOn = cfg.get<boolean>('fractureWeld.enabled', true);
-      const dragonOn = cfg.get<boolean>('dragon.enabled', true);
       const stats = fractureWeld.getStats();
 
       const picks: Array<vscode.QuickPickItem & { action: string }> = [
@@ -237,16 +207,6 @@ export function activate(context: vscode.ExtensionContext): void {
           label: '$(globe) Open 3D Dragon & Obsidian Forge (Three.js Live Stage)',
           description: 'Interactive 3D GLSL Voronoi Obsidian Monolith + 3D Golden Dragon',
           action: 'open3dForge',
-        },
-        {
-          label: '$(flame) Summon Golden Dragon at Cursor',
-          description: 'Unleash the 24K liquid-gold dragon right beside your current line',
-          action: 'summonDragon',
-        },
-        {
-          label: `$(star-full) Golden Dragon on Editor Click: ${dragonOn ? 'ON' : 'OFF'}`,
-          description: 'Toggle molten golden dragon animation when clicking inside the editor',
-          action: 'toggleDragon',
         },
         {
           label: '$(zap) Trigger Live Demo: Fracture → Molten 24K Gold Weld',
@@ -298,12 +258,6 @@ export function activate(context: vscode.ExtensionContext): void {
           break;
         case 'open3dForge':
           await vscode.commands.executeCommand('kintsugi.open3dForge');
-          break;
-        case 'summonDragon':
-          await vscode.commands.executeCommand('kintsugi.summonGoldenDragon');
-          break;
-        case 'toggleDragon':
-          await vscode.commands.executeCommand('kintsugi.toggleGoldenDragon');
           break;
         case 'demo':
           await vscode.commands.executeCommand('kintsugi.triggerDemoWeld');

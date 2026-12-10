@@ -144,26 +144,12 @@ describe('The 13 Elements Collection — Schema & WCAG 2.2 AA/AAA Contrast Audit
   }
 });
 
-describe('Golden Dragon & 3D Overlay Assets', () => {
-  it('generates all 4 animation frames (<=14px height to avoid Monaco line clipping) and gutter crest SVG', () => {
-    const dragonDir = path.resolve(process.cwd(), 'media', 'dragon');
-    const frames = ['dragon-0.svg', 'dragon-1.svg', 'dragon-2.svg', 'dragon-3.svg'];
-    for (const file of frames) {
-      const content = fs.readFileSync(path.join(dragonDir, file), 'utf8');
-      expect(content).toContain('<svg');
-      expect(content).toContain('</svg>');
-      const heightMatch = content.match(/height="(\d+)"/);
-      expect(heightMatch).not.toBeNull();
-      expect(Number(heightMatch![1])).toBeLessThanOrEqual(14);
-    }
-    const crest = fs.readFileSync(path.join(dragonDir, 'dragon-gutter.svg'), 'utf8');
-    expect(crest).toContain('<svg');
-  });
-
-  it('bundles lightweight Three.js 3D overlay without heavy Canvas2D branching vein layer', () => {
+describe('3D Overlay Bundle Verification', () => {
+  it('bundles lightweight Three.js 3D overlay without click-on-line dragon or heavy Canvas2D veins', () => {
     const bundlePath = path.resolve(process.cwd(), 'overlay', 'kintsugi-3d-overlay.js');
     const code = fs.readFileSync(bundlePath, 'utf8');
     expect(code).not.toContain('kintsugi-replica-canvas');
+    expect(code).not.toContain('mousedown');
     expect(code).toContain('.monaco-sash.vertical');
     expect(code).toContain('.monaco-sash.horizontal');
     expect(code).toContain('--vscode-tab-activeBorderTop');

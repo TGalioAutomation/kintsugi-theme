@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { EmberSystem3D, GoldenDragon3D } from './dragon3d';
+import { EmberSystem3D } from './dragon3d';
 import { HelicalSashDragon3D, SashBoundsWorld } from './sashDragon3d';
 import { HorizontalSashBoundsWorld, HorizontalSashWave3D } from './horizontalSash3d';
 import { ForgeShockwaveSystem3D } from './forgeShockwave3d';
@@ -71,8 +71,6 @@ declare global {
   const shockwaves = new ForgeShockwaveSystem3D();
   scene.add(shockwaves.group);
 
-  const dragons: GoldenDragon3D[] = [];
-
   // Keep ambient 3D pillars ultra-lean (1 primary vertical sash + 1 primary horizontal sash)
   const MAX_SASH_DRAGONS = 1;
   const MAX_HORIZ_WAVES = 1;
@@ -113,31 +111,6 @@ declare global {
         removed.dispose();
       }
     }
-  }
-
-  function summonDragonAtScreen(clientX: number, clientY: number): void {
-    const origin = screenToWorld(clientX, clientY, 0);
-    embers.burst(origin, 28, 2.8);
-
-    if (dragons.length >= 2) {
-      const oldest = dragons.shift();
-      if (oldest) {
-        scene.remove(oldest.group);
-        oldest.dispose();
-      }
-    }
-
-    const dragon = new GoldenDragon3D(origin, {
-      scale: 0.9,
-      durationSec: 2.3,
-      directionX: clientX > width * 0.65 ? -1 : 1,
-      colorMain: activePalette.accent,
-      colorDeep: activePalette.accentDeep,
-      colorHot: activePalette.accentHot,
-      isLight: activePalette.isLight,
-    });
-    scene.add(dragon.group);
-    dragons.push(dragon);
   }
 
   let mouseX = width * 0.5;
@@ -218,19 +191,6 @@ declare global {
     { passive: true }
   );
 
-  window.addEventListener(
-    'mousedown',
-    (e) => {
-      if (e.button !== 0) return;
-      lastActivityAt = performance.now();
-      const target = e.target as HTMLElement | null;
-      if (target && target.closest && target.closest('.part.editor')) {
-        summonDragonAtScreen(e.clientX, e.clientY);
-      }
-    },
-    { passive: true }
-  );
-
   function pollWorkbench(now: number): void {
     if (now - lastPalettePoll > 1200) {
       lastPalettePoll = now;
@@ -305,10 +265,10 @@ declare global {
     // Yield immediately during active scroll bursts so editor scrolling is 100% butter-smooth
     if (nowMs - lastScrollAt < 160) return;
 
-    const hasBurst = dragons.length > 0 || shockwaves.activeCount > 0 || embers.activeCount > 0;
+    const hasBurst = shockwaves.activeCount > 0 || embers.activeCount > 0;
     const isIdle = !hasBurst && nowMs - lastActivityAt > 8000;
 
-    // Frame-rate governor: 60fps on click/save bursts, 30fps ambient, 12fps idle
+    // Frame-rate governor: 60fps on save seal bursts, 30fps ambient, 12fps idle
     const minIntervalMs = hasBurst ? 16 : isIdle ? 80 : 33;
     if (nowMs - prevRenderMs < minIntervalMs) return;
 
@@ -331,15 +291,6 @@ declare global {
       const h = activeHorizSashes[i];
       const hovered = Math.abs(mouseY - (height * 0.5 - h.barY)) < 16;
       horizWaves[i].update(dt, nowSec, { ...h, hovered }, embers);
-    }
-
-    for (let i = dragons.length - 1; i >= 0; i--) {
-      const alive = dragons[i].update(dt, nowSec, embers);
-      if (!alive) {
-        scene.remove(dragons[i].group);
-        dragons[i].dispose();
-        dragons.splice(i, 1);
-      }
     }
 
     shockwaves.update(dt, nowSec);

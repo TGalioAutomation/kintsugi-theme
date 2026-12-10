@@ -34,8 +34,7 @@ Every theme is mathematically verified in our automated test suite for **WCAG AA
 
 - **Surgical Focus Rail & Deep Focus Dimming**: Highlights your active function/block with a razor-sharp Focus Bracket, elevates it cleanly, and softly dims inactive code (`62%` opacity, 1-click toggle via `KINTSUGI: Toggle Deep Focus Dimming`).
 - **Live Error Fractures → Molten Welds**: Diagnostics ignite a crisp cinnabar gutter marker; resolving the error flashes liquid gold (`✦ welded in 24k gold`) and leaves a brushed Kintsugi battle scar for your session.
-- **Built-In Three.js 3D Forge (`KINTSUGI: Open 3D Dragon & Obsidian Forge`)**: Interactive 3D GLSL Voronoi Monolith + 3D Dragons + Horizontal Horizon Wave + Save Seal live-synced to your real editor actions and active theme!
-- **Calligraphic Click Dragon**: Zero-layout-shift `84×14px` animated dragon unfurling beside your clicked line.
+- **Built-In Three.js 3D Forge (`KINTSUGI: Open 3D Dragon & Obsidian Forge`)**: Interactive 3D GLSL Voronoi Monolith + 3D Dragons + Horizontal Horizon Wave + Save Seal live-synced to your diagnostics, saves, and active theme!
 
 ---
 
@@ -45,7 +44,7 @@ Run **`KINTSUGI: Enable Full Surface Shader Overlay (Opt-In Workbench FX)`** fro
 - **Live Elemental Morphing**: Switch between any of the 13 themes (`Cmd+K Cmd+T`) and every 3D dragon, sash pillar, horizon wave, Kintsugi vein, and save seal morphs live without reloading!
 - **3D Helical Guardian Dragons** coiling around every vertical `.monaco-sash.vertical` divider (with Flow-State Auto-Calm while typing!).
 - **3D Molten Horizon Waves** gliding across every horizontal `.monaco-sash.horizontal` divider (Editor ↔ Terminal).
-- **3D Click Celestial Dragons**, **Keystroke Anvil Sparks**, and **3D Tilted Sacred `Cmd+S` Save Seal**.
+- **3D Tilted Sacred `Cmd+S` Save Seal** radiating cleanly on file save.
 - **CSP-Safe & 1-Click Reversible**: Copies self-contained offline assets beside `workbench.html`, backs up `.kintsugi.bak`, and removes cleanly via **`KINTSUGI: Disable Full Surface Shader Overlay`**.
 
 ---

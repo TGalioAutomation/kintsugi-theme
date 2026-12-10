@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.2.0] - 2026-12-10
+
+### Removed
+- **Removed Editor Line-Click Dragon Effect**: Removed both the native SVG line-click dragon (`dragonClickController.ts`, `media/dragon/`) and the workbench overlay `mousedown` click-dragon spawner so clicking any line in the editor stays 100% clean and distraction-free.
+- Retained the lightweight 3D Helical Sash Guardian Dragon (`.monaco-sash.vertical`), 3D Horizontal Horizon Wave (`.monaco-sash.horizontal`), `Cmd+S` Sacred Save Seal, and interactive 3D Forge Webview.
+
 ## [2.1.0] - 2026-12-10 — Zero-Lag Performance & Clean Code View
 
 ### Removed
