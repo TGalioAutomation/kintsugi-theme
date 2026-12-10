@@ -160,14 +160,13 @@ describe('Golden Dragon & 3D Overlay Assets', () => {
     expect(crest).toContain('<svg');
   });
 
-  it('bundles Three.js 3D overlay with live theme morphing, replica layer, and sash targets', () => {
+  it('bundles lightweight Three.js 3D overlay without heavy Canvas2D branching vein layer', () => {
     const bundlePath = path.resolve(process.cwd(), 'overlay', 'kintsugi-3d-overlay.js');
     const code = fs.readFileSync(bundlePath, 'utf8');
+    expect(code).not.toContain('kintsugi-replica-canvas');
     expect(code).toContain('.monaco-sash.vertical');
     expect(code).toContain('.monaco-sash.horizontal');
-    expect(code).toContain('kintsugi-replica-canvas');
-    expect(code).toContain('.squiggly-error');
     expect(code).toContain('--vscode-tab-activeBorderTop');
-    expect(code).toContain('keydown');
+    expect(code).toContain('wheel');
   });
 });

@@ -1,102 +1,44 @@
-/* KINTSUGI — Live Elemental Theme-Adaptive Workbench FX (All 13 Themes) */
+/* KINTSUGI — Ultra-Lightweight Zero-Lag Workbench CSS (All 13 Themes) */
 
 .monaco-workbench {
   --k-accent: var(--vscode-tab-activeBorderTop, #f6c453);
-  --k-accent-soft: color-mix(in srgb, var(--k-accent) 26%, transparent);
-  --k-accent-faint: color-mix(in srgb, var(--k-accent) 12%, transparent);
+  --k-accent-soft: color-mix(in srgb, var(--k-accent) 24%, transparent);
+  --k-accent-faint: color-mix(in srgb, var(--k-accent) 10%, transparent);
 }
 
-/* 1. Sidebar Spine & Active Explorer File Indicator */
+/* Crisp 1px/2px GPU-cheap accents (zero heavy blur box-shadows on scrolling DOM) */
 .monaco-workbench .part.sidebar {
-  box-shadow: inset -1px 0 0 var(--k-accent-soft) !important;
+  border-right: 1px solid var(--k-accent-soft) !important;
 }
 
 .monaco-workbench .part.sidebar .monaco-list-row.selected,
 .monaco-workbench .part.sidebar .monaco-list-row.focused {
-  background: linear-gradient(
-    90deg,
-    var(--k-accent-soft) 0%,
-    var(--k-accent-faint) 65%,
-    var(--k-accent-soft) 100%
-  ) !important;
   box-shadow: inset 2px 0 0 var(--k-accent) !important;
 }
 
-/* 2. Active Editor Tab — Razor-Thin Elemental Crown */
 .monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab.active {
-  box-shadow:
-    inset 0 2px 0 var(--k-accent),
-    0 0 18px var(--k-accent-faint) !important;
-}
-
-/* 3. Vertical & Horizontal Sashes — Focus Rail & Horizon Pillars */
-.monaco-workbench .monaco-sash.vertical:not(.disabled),
-.monaco-workbench .monaco-sash.mac.vertical:not(.disabled) {
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    var(--k-accent-soft) 50%,
-    transparent 100%
-  ) !important;
-  background-size: 1px 100% !important;
-  background-repeat: no-repeat !important;
-  background-position: center !important;
+  box-shadow: inset 0 2px 0 var(--k-accent) !important;
 }
 
 .monaco-workbench .monaco-sash.vertical:hover,
 .monaco-workbench .monaco-sash.vertical.active,
 .monaco-workbench .monaco-sash.mac.vertical:hover,
 .monaco-workbench .monaco-sash.mac.vertical.active {
-  background: linear-gradient(
-    180deg,
-    var(--k-accent-faint) 0%,
-    var(--k-accent) 50%,
-    var(--k-accent-faint) 100%
-  ) !important;
-  box-shadow: 0 0 14px var(--k-accent-soft) !important;
-}
-
-.monaco-workbench .monaco-sash.horizontal:not(.disabled),
-.monaco-workbench .monaco-sash.mac.horizontal:not(.disabled) {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--k-accent-soft) 50%,
-    transparent 100%
-  ) !important;
-  background-size: 100% 1px !important;
-  background-repeat: no-repeat !important;
-  background-position: center !important;
+  background: var(--k-accent) !important;
 }
 
 .monaco-workbench .monaco-sash.horizontal:hover,
 .monaco-workbench .monaco-sash.horizontal.active,
 .monaco-workbench .monaco-sash.mac.horizontal:hover,
 .monaco-workbench .monaco-sash.mac.horizontal.active {
-  background: linear-gradient(
-    90deg,
-    var(--k-accent-faint) 0%,
-    var(--k-accent) 50%,
-    var(--k-accent-faint) 100%
-  ) !important;
-  box-shadow: 0 0 14px var(--k-accent-soft) !important;
+  background: var(--k-accent) !important;
 }
 
-/* 4. Status Bar — 90-Degree Elemental Conduit Floor */
 .monaco-workbench .part.statusbar {
-  box-shadow: inset 0 1px 0 var(--k-accent-soft) !important;
+  border-top: 1px solid var(--k-accent-soft) !important;
 }
 
-/* 5. Dual Overlay Canvases (Precision Replica Layer + Three.js 3D Layer) */
-#kintsugi-replica-canvas {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
-  z-index: 9998;
-}
-
+/* Single ultra-light transparent WebGL overlay (no stacked Canvas2D layer) */
 #kintsugi-surface-canvas {
   position: fixed;
   inset: 0;

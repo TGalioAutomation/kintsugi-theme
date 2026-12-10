@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { EmberSystem3D } from './dragon3d';
 import { LiveElementalPalette } from './liveThemePalette';
 
-const HORIZ_RIBBON_SEGMENTS = 48;
+const HORIZ_RIBBON_SEGMENTS = 28;
 
 const HORIZ_BEAM_VERT = /* glsl */ `
   varying vec2 vUv;

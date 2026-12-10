@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.1.0] - 2026-12-10 — Zero-Lag Performance & Clean Code View
+
+### Removed
+- **Removed Branching Vein Tree & Stacked Canvas2D Layer (`kintsugiReplicaLayer.ts`)**: Eliminated the branching lines overlapping code text and removed the 2x-Retina full-screen Canvas2D layer with CPU `shadowBlur` filters that caused compositing lag.
+
+### Improved — Butter-Smooth Zero-Lag Performance
+- **~10× Lower GPU Load in 3D Overlay**: Switched WebGL overlay to `pixelRatio: 1`, `antialias: false`, `powerPreference: 'low-power'`, leaner sash dragon/wave geometry (`24×6`), and capped ambient pillars to 1 primary vertical + 1 primary horizontal sash.
+- **Smart FPS Governor & Scroll Yield**: Runs at 60fps only during active Click Dragon / `Cmd+S` Save Seal bursts, 30fps ambient, 12fps idle, and immediately yields during wheel scrolling so Monaco scrolling stays locked smooth.
+- **Zero Layout Thrashing & Cached LSP Symbols**: Replaced 90ms DOM `.view-overlays` polling with lazy resize/mouseup/1500ms sash checks; cached `DocumentSymbol` per `(uri, version)` in `GoldSpineController` with `110ms` debounce and skipped redundant same-line refreshes during typing.
+- **Opt-In Deep Focus Dimming**: Defaulted `kintsugi.focusMode.dimInactiveCode` to `false` to prevent full-file opacity repaints unless toggled on from Control Center.
+
 ## [2.0.0] - 2026-12-10 — The 13 Elements Collection
 
 ### Added

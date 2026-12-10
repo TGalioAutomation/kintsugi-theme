@@ -2,7 +2,7 @@
   "name": "kintsugi-theme",
   "displayName": "KINTSUGI — The Living Obsidian IDE (13 Themes + 3D Engine)",
   "description": "Errors fracture the stone. Fixes weld it in gold. 13 WCAG-audited living VS Code themes (12 Dark + 1 Daylight Washi Light) with live-morphing Three.js 3D Dragons, Focus Rail, Deep Focus Dimming, Horizontal Horizon Waves, and Sacred Save Seals.",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "publisher": "apexdev",
   "license": "MIT",
   "repository": {
@@ -161,8 +161,8 @@
         },
         "kintsugi.focusMode.dimInactiveCode": {
           "type": "boolean",
-          "default": true,
-          "description": "Softly dim code outside the active function or block so your active scope stands out with zero distraction."
+          "default": false,
+          "description": "Softly dim code outside the active function or block (opt-in for zero decoration overhead)."
         },
         "kintsugi.focusMode.inactiveOpacity": {
           "type": "number",

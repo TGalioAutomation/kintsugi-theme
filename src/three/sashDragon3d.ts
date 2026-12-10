@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { EmberSystem3D } from './dragon3d';
 import { LiveElementalPalette } from './liveThemePalette';
 
-const SASH_SPINE_SEGMENTS = 40;
-const SASH_RADIAL_SEGMENTS = 8;
+const SASH_SPINE_SEGMENTS = 24;
+const SASH_RADIAL_SEGMENTS = 6;
 
 const HELIX_DRAGON_VERT = /* glsl */ `
   varying vec3 vNormal;

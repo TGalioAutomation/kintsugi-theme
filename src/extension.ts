@@ -39,7 +39,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const themeGate = !onlyOnKintsugi || isKintsugiThemeActive();
 
     const spineEnabled = themeGate && cfg.get<boolean>('goldSpine.enabled', true);
-    const dimInactiveCode = themeGate && cfg.get<boolean>('focusMode.dimInactiveCode', true);
+    const dimInactiveCode = themeGate && cfg.get<boolean>('focusMode.dimInactiveCode', false);
     const inactiveOpacity = cfg.get<number>('focusMode.inactiveOpacity', 0.62);
     const fractureEnabled = themeGate && cfg.get<boolean>('fractureWeld.enabled', true);
     const dragonEnabled = themeGate && cfg.get<boolean>('dragon.enabled', true);
@@ -114,12 +114,6 @@ export function activate(context: vscode.ExtensionContext): void {
         forgePanel.notifyEvent('dragon');
       }
     }),
-    vscode.workspace.onDidChangeTextDocument((event) => {
-      const active = vscode.window.activeTextEditor;
-      if (active && active.document.uri.toString() === event.document.uri.toString()) {
-        goldSpine.scheduleRefresh(active);
-      }
-    }),
     vscode.workspace.onDidSaveTextDocument(() => {
       forgePanel.notifyEvent('save');
       const prevText = statusItem.text;
@@ -165,7 +159,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
     vscode.commands.registerCommand('kintsugi.toggleFocusDimming', async () => {
       const cfg = vscode.workspace.getConfiguration('kintsugi');
-      const next = !cfg.get<boolean>('focusMode.dimInactiveCode', true);
+      const next = !cfg.get<boolean>('focusMode.dimInactiveCode', false);
       await cfg.update('focusMode.dimInactiveCode', next, vscode.ConfigurationTarget.Global);
       void vscode.window.showInformationMessage(
         `KINTSUGI Deep Focus Dimming: ${next ? 'Enabled' : 'Disabled'}`
@@ -228,7 +222,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('kintsugi.openControlCenter', async () => {
       const cfg = vscode.workspace.getConfiguration('kintsugi');
       const spineOn = cfg.get<boolean>('goldSpine.enabled', true);
-      const focusDimOn = cfg.get<boolean>('focusMode.dimInactiveCode', true);
+      const focusDimOn = cfg.get<boolean>('focusMode.dimInactiveCode', false);
       const weldOn = cfg.get<boolean>('fractureWeld.enabled', true);
       const dragonOn = cfg.get<boolean>('dragon.enabled', true);
       const stats = fractureWeld.getStats();

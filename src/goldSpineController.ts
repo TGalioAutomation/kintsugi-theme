@@ -25,11 +25,13 @@ export class GoldSpineController implements vscode.Disposable {
 
   private readonly disposables: vscode.Disposable[] = [];
   private enabled = true;
-  private dimInactiveCode = true;
+  private dimInactiveCode = false;
   private inactiveOpacity = 0.62;
   private accentHex = '#E8BE63';
   private accentBrightHex = '#F6C453';
   private activeTimer: NodeJS.Timeout | undefined;
+  private lastRenderedKey = '';
+  private symbolCache: { uri: string; version: number; symbols: vscode.DocumentSymbol[] } | null = null;
 
   constructor(private readonly extensionPath: string) {
     const gutterDir = path.join(this.extensionPath, 'media', 'gutter');
@@ -153,6 +155,7 @@ export class GoldSpineController implements vscode.Disposable {
     if (!this.enabled) {
       this.clearAllEditors();
     } else {
+      this.lastRenderedKey = '';
       if (!this.dimInactiveCode) {
         this.clearDimAllEditors();
       }
@@ -166,7 +169,7 @@ export class GoldSpineController implements vscode.Disposable {
     }
     this.activeTimer = setTimeout(() => {
       void this.refreshEditor(editor);
-    }, 30);
+    }, 110);
   }
 
   private clearDimAllEditors(): void {
@@ -205,6 +208,12 @@ export class GoldSpineController implements vscode.Disposable {
     }
 
     const cursorLine = editor.selection.active.line;
+    const renderKey = `${doc.uri.toString()}:${doc.version}:${cursorLine}:${this.dimInactiveCode}`;
+    if (renderKey === this.lastRenderedKey) {
+      return;
+    }
+    this.lastRenderedKey = renderKey;
+
     const realScope = await this.resolveActiveScope(doc, cursorLine);
 
     // Always place the surgical 24K Focus Pointer on the active line
@@ -287,19 +296,32 @@ export class GoldSpineController implements vscode.Disposable {
     doc: vscode.TextDocument,
     cursorLine: number
   ): Promise<LineScope | null> {
-    try {
-      const symbols = await vscode.commands.executeCommand<
-        Array<vscode.DocumentSymbol | vscode.SymbolInformation> | undefined
-      >('vscode.executeDocumentSymbolProvider', doc.uri);
+    const uriStr = doc.uri.toString();
 
-      if (symbols && symbols.length > 0 && 'range' in symbols[0]) {
-        const best = this.findTightestSymbol(symbols as vscode.DocumentSymbol[], cursorLine);
-        if (best) {
-          return best;
+    if (
+      this.symbolCache &&
+      this.symbolCache.uri === uriStr &&
+      this.symbolCache.version === doc.version
+    ) {
+      const cached = this.findTightestSymbol(this.symbolCache.symbols, cursorLine);
+      if (cached) return cached;
+    } else {
+      try {
+        const symbols = await vscode.commands.executeCommand<
+          Array<vscode.DocumentSymbol | vscode.SymbolInformation> | undefined
+        >('vscode.executeDocumentSymbolProvider', doc.uri);
+
+        if (symbols && symbols.length > 0 && 'range' in symbols[0]) {
+          const docSymbols = symbols as vscode.DocumentSymbol[];
+          this.symbolCache = { uri: uriStr, version: doc.version, symbols: docSymbols };
+          const best = this.findTightestSymbol(docSymbols, cursorLine);
+          if (best) {
+            return best;
+          }
         }
+      } catch {
+        // Fallback cleanly to deterministic brace/indent scanner below
       }
-    } catch {
-      // Fallback cleanly to deterministic brace/indent scanner below
     }
 
     if (doc.lineCount > MAX_LINES_FOR_BRACE_SCAN) {
