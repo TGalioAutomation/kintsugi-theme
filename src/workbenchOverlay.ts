@@ -1,11 +1,14 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-
-const START_MARKER = '<!-- KINTSUGI-OVERLAY-START -->';
-const END_MARKER = '<!-- KINTSUGI-OVERLAY-END -->';
-const CSS_FILE = 'kintsugi-overlay.css';
-const JS_FILE = 'kintsugi-3d-overlay.js';
+import {
+  CSS_FILE,
+  detectInstalledOverlay,
+  injectKintsugiBlock,
+  JS_FILE,
+  OverlayMode,
+  stripKintsugiBlock,
+} from './overlayHtml';
 
 const CANDIDATE_RELATIVE_PATHS = [
   'out/vs/code/electron-sandbox/workbench/workbench.html',
@@ -25,28 +28,61 @@ export function locateWorkbenchHtml(): string | null {
   return null;
 }
 
-export function stripKintsugiBlock(html: string): string {
-  const pattern = new RegExp(`${START_MARKER}[\\s\\S]*?${END_MARKER}\\s*`, 'g');
-  return html.replace(pattern, '');
-}
-
-export function injectKintsugiBlock(html: string): string {
-  const cleaned = stripKintsugiBlock(html);
-  // External same-directory tags obey Electron's strict `script-src 'self'` CSP
-  const payload = [
-    START_MARKER,
-    `<link rel="stylesheet" href="./${CSS_FILE}" />`,
-    `<script src="./${JS_FILE}"></script>`,
-    END_MARKER,
-  ].join('\n');
-
-  if (cleaned.includes('</html>')) {
-    return cleaned.replace('</html>', `${payload}\n</html>`);
+function writeOverlayAssets(
+  extensionPath: string,
+  workbenchDir: string,
+  mode: OverlayMode
+): void {
+  fs.copyFileSync(
+    path.join(extensionPath, 'overlay', CSS_FILE),
+    path.join(workbenchDir, CSS_FILE)
+  );
+  const targetJs = path.join(workbenchDir, JS_FILE);
+  if (mode === '3d-webgl') {
+    fs.copyFileSync(path.join(extensionPath, 'overlay', JS_FILE), targetJs);
+  } else if (fs.existsSync(targetJs)) {
+    fs.unlinkSync(targetJs);
   }
-  return `${cleaned}\n${payload}\n`;
 }
 
-export async function enableWorkbenchOverlay(extensionPath: string): Promise<void> {
+/**
+ * Automatically updates already-installed overlay files in workbenchDir when the
+ * user upgrades the KINTSUGI .vsix so stale old overlay scripts never linger.
+ */
+export async function syncInstalledOverlayIfPresent(
+  extensionPath: string,
+  version: string
+): Promise<void> {
+  const htmlPath = locateWorkbenchHtml();
+  if (!htmlPath) return;
+
+  try {
+    const currentHtml = fs.readFileSync(htmlPath, 'utf8');
+    const installed = detectInstalledOverlay(currentHtml);
+    if (!installed) return;
+    if (installed.version === version) return;
+
+    const workbenchDir = path.dirname(htmlPath);
+    writeOverlayAssets(extensionPath, workbenchDir, installed.mode);
+    const updatedHtml = injectKintsugiBlock(currentHtml, version, installed.mode);
+    fs.writeFileSync(htmlPath, updatedHtml, 'utf8');
+
+    const reload = await vscode.window.showInformationMessage(
+      `KINTSUGI auto-synced your active Surface Overlay to v${version} (cleared old laggy bundle). Reload Window to apply.`,
+      'Reload Window'
+    );
+    if (reload === 'Reload Window') {
+      await vscode.commands.executeCommand('workbench.action.reloadWindow');
+    }
+  } catch {
+    // Non-fatal if workbench directory is read-only; user can run command manually
+  }
+}
+
+export async function enableWorkbenchOverlay(
+  extensionPath: string,
+  version: string
+): Promise<void> {
   const htmlPath = locateWorkbenchHtml();
   if (!htmlPath) {
     void vscode.window.showErrorMessage(
@@ -55,24 +91,39 @@ export async function enableWorkbenchOverlay(extensionPath: string): Promise<voi
     return;
   }
 
+  const pick = await vscode.window.showQuickPick<vscode.QuickPickItem & { mode: OverlayMode }>(
+    [
+      {
+        label: '$(zap) CSS-Only Ultra-Fast Mode (Recommended — 0% GPU, Zero Lag)',
+        description: 'Crisp elemental tab crown, sidebar bar & glowing resize sashes (no WebGL)',
+        mode: 'css-only',
+      },
+      {
+        label: '$(sparkle) Three.js 3D Sash & Save Seal Mode (Auto-Sleep WebGL)',
+        description: '3D vertical sash dragon, horizontal wave & Cmd+S seal (sleeps to 0% GPU when idle)',
+        mode: '3d-webgl',
+      },
+    ],
+    {
+      title: 'KINTSUGI Surface Overlay Mode',
+      placeHolder: 'Choose zero-GPU CSS mode or Auto-Sleep Three.js 3D mode',
+    }
+  );
+  if (!pick) return;
+
   const confirm = await vscode.window.showWarningMessage(
-    'Enable KINTSUGI 3D Three.js Surface Overlay (includes 3D Golden Dragons coiling around vertical monaco-sash dividers + click dragons)? A .kintsugi.bak backup is created automatically.',
+    `Enable KINTSUGI Overlay (${pick.mode === 'css-only' ? 'CSS-Only Ultra-Fast' : 'Three.js Auto-Sleep 3D'})? A .kintsugi.bak backup of workbench.html is created automatically.`,
     { modal: true },
-    'Enable 3D Overlay'
+    'Enable Overlay'
   );
 
-  if (confirm !== 'Enable 3D Overlay') {
+  if (confirm !== 'Enable Overlay') {
     return;
   }
 
   try {
     const workbenchDir = path.dirname(htmlPath);
-    const srcCss = path.join(extensionPath, 'overlay', CSS_FILE);
-    const srcJs = path.join(extensionPath, 'overlay', JS_FILE);
-
-    // Copy overlay assets right alongside workbench.html for CSP-safe loading
-    fs.copyFileSync(srcCss, path.join(workbenchDir, CSS_FILE));
-    fs.copyFileSync(srcJs, path.join(workbenchDir, JS_FILE));
+    writeOverlayAssets(extensionPath, workbenchDir, pick.mode);
 
     const backupPath = `${htmlPath}.kintsugi.bak`;
     const currentHtml = fs.readFileSync(htmlPath, 'utf8');
@@ -80,11 +131,11 @@ export async function enableWorkbenchOverlay(extensionPath: string): Promise<voi
       fs.writeFileSync(backupPath, stripKintsugiBlock(currentHtml), 'utf8');
     }
 
-    const updatedHtml = injectKintsugiBlock(currentHtml);
+    const updatedHtml = injectKintsugiBlock(currentHtml, version, pick.mode);
     fs.writeFileSync(htmlPath, updatedHtml, 'utf8');
 
     const reload = await vscode.window.showInformationMessage(
-      'KINTSUGI 3D Surface Overlay enabled (Gold Spine + Sash Coiling Dragons + Click Dragons). Reload window to activate.',
+      `KINTSUGI Overlay v${version} (${pick.mode}) enabled cleanly. Reload window to apply.`,
       'Reload Window'
     );
     if (reload === 'Reload Window') {
@@ -121,7 +172,7 @@ export async function disableWorkbenchOverlay(): Promise<void> {
     }
 
     const reload = await vscode.window.showInformationMessage(
-      'KINTSUGI 3D Surface Overlay removed cleanly. Reload window to restore default workbench.',
+      'KINTSUGI Surface Overlay removed cleanly. Reload window to restore default workbench.',
       'Reload Window'
     );
     if (reload === 'Reload Window') {

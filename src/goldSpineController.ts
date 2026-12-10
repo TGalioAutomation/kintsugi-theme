@@ -47,6 +47,7 @@ export class GoldSpineController implements vscode.Disposable {
   private accentBrightHex = '#F6C453';
   private activeTimer: NodeJS.Timeout | undefined;
   private lastRenderedKey = '';
+  private lastScopeFrameKey = '';
   private scopeCache: {
     uri: string;
     version: number;
@@ -177,6 +178,7 @@ export class GoldSpineController implements vscode.Disposable {
       this.clearAllEditors();
     } else {
       this.lastRenderedKey = '';
+      this.lastScopeFrameKey = '';
       if (!this.dimInactiveCode) {
         this.clearDimAllEditors();
       }
@@ -200,6 +202,8 @@ export class GoldSpineController implements vscode.Disposable {
   }
 
   public clearEditor(editor: vscode.TextEditor): void {
+    this.lastRenderedKey = '';
+    this.lastScopeFrameKey = '';
     editor.setDecorations(this.topCapDecoration, []);
     editor.setDecorations(this.midSpineDecoration, []);
     editor.setDecorations(this.bottomCapDecoration, []);
@@ -255,7 +259,6 @@ export class GoldSpineController implements vscode.Disposable {
     const topRanges: vscode.Range[] = [];
     const midRanges: vscode.Range[] = [];
     const bottomRanges: vscode.Range[] = [];
-    const bodyElevation: vscode.Range[] = [];
 
     if (endLine > startLine) {
       if (startLine !== cursorLine) {
@@ -267,7 +270,6 @@ export class GoldSpineController implements vscode.Disposable {
       for (let line = startLine + 1; line < endLine; line++) {
         if (line !== cursorLine) {
           midRanges.push(new vscode.Range(line, 0, line, 0));
-          bodyElevation.push(new vscode.Range(line, 0, line, 0));
         }
       }
     }
@@ -277,39 +279,49 @@ export class GoldSpineController implements vscode.Disposable {
     editor.setDecorations(this.bottomCapDecoration, bottomRanges);
     editor.setDecorations(this.singleScopeDecoration, []);
 
-    if (realScope && realScope.endLine > realScope.startLine) {
-      editor.setDecorations(
-        this.elevatedTopBorderDecoration,
-        [new vscode.Range(startLine, 0, startLine, 0)]
-      );
-      editor.setDecorations(this.elevatedBodyDecoration, bodyElevation);
-      editor.setDecorations(
-        this.elevatedBottomBorderDecoration,
-        [new vscode.Range(endLine, 0, endLine, 0)]
-      );
+    const hasRealScope = Boolean(realScope && realScope.endLine > realScope.startLine);
+    const scopeFrameKey = `${doc.uri.toString()}:${doc.version}:${hasRealScope ? `${startLine}-${endLine}` : 'none'}:${this.dimInactiveCode}`;
 
-      // Deep Focus Dimming: softly dim code outside the active function/block
-      if (this.dimInactiveCode) {
-        const dimRanges: vscode.Range[] = [];
-        if (startLine > 0) {
-          dimRanges.push(
-            new vscode.Range(0, 0, startLine - 1, doc.lineAt(startLine - 1).text.length)
-          );
+    // Skip expensive full-block & whole-file opacity decoration IPC if cursor stayed in the same scope
+    if (scopeFrameKey !== this.lastScopeFrameKey) {
+      this.lastScopeFrameKey = scopeFrameKey;
+      if (hasRealScope) {
+        const fullBody: vscode.Range[] = [];
+        for (let line = startLine + 1; line < endLine; line++) {
+          fullBody.push(new vscode.Range(line, 0, line, 0));
         }
-        if (endLine < lastLine) {
-          dimRanges.push(
-            new vscode.Range(endLine + 1, 0, lastLine, doc.lineAt(lastLine).text.length)
-          );
+        editor.setDecorations(
+          this.elevatedTopBorderDecoration,
+          [new vscode.Range(startLine, 0, startLine, 0)]
+        );
+        editor.setDecorations(this.elevatedBodyDecoration, fullBody);
+        editor.setDecorations(
+          this.elevatedBottomBorderDecoration,
+          [new vscode.Range(endLine, 0, endLine, 0)]
+        );
+
+        if (this.dimInactiveCode) {
+          const dimRanges: vscode.Range[] = [];
+          if (startLine > 0) {
+            dimRanges.push(
+              new vscode.Range(0, 0, startLine - 1, doc.lineAt(startLine - 1).text.length)
+            );
+          }
+          if (endLine < lastLine) {
+            dimRanges.push(
+              new vscode.Range(endLine + 1, 0, lastLine, doc.lineAt(lastLine).text.length)
+            );
+          }
+          editor.setDecorations(this.inactiveDimDecoration, dimRanges);
+        } else {
+          editor.setDecorations(this.inactiveDimDecoration, []);
         }
-        editor.setDecorations(this.inactiveDimDecoration, dimRanges);
       } else {
+        editor.setDecorations(this.elevatedTopBorderDecoration, []);
+        editor.setDecorations(this.elevatedBodyDecoration, []);
+        editor.setDecorations(this.elevatedBottomBorderDecoration, []);
         editor.setDecorations(this.inactiveDimDecoration, []);
       }
-    } else {
-      editor.setDecorations(this.elevatedTopBorderDecoration, []);
-      editor.setDecorations(this.elevatedBodyDecoration, []);
-      editor.setDecorations(this.elevatedBottomBorderDecoration, []);
-      editor.setDecorations(this.inactiveDimDecoration, []);
     }
   }
 

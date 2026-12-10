@@ -2,7 +2,7 @@
   "name": "kintsugi-theme",
   "displayName": "KINTSUGI — The Living Obsidian IDE (13 Themes + 3D Engine)",
   "description": "Errors fracture the stone. Fixes weld it in gold. 13 WCAG-audited living VS Code themes (12 Dark + 1 Daylight Washi Light) with live-morphing Three.js 3D Dragons, Focus Rail, Deep Focus Dimming, Horizontal Horizon Waves, and Sacred Save Seals.",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "publisher": "apexdev",
   "license": "MIT",
   "repository": {

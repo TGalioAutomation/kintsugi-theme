@@ -3,6 +3,11 @@ import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { extractBraceScopes, findEnclosingScope, findSmallestScope } from '../src/scopeDetector';
 import { KINTSUGI_THEME_PROFILES } from '../src/themeRegistry';
+import {
+  detectInstalledOverlay,
+  injectKintsugiBlock,
+  stripKintsugiBlock,
+} from '../src/overlayHtml';
 
 function hexToLinearRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '').slice(0, 6);
@@ -166,16 +171,43 @@ describe('Performance & 3D Bundle Anti-Regression Audit', () => {
     expect(elapsedMs).toBeLessThan(40);
   });
 
-  it('bundles lightweight Three.js 3D overlay with MutationObserver and without click-dragon or Canvas2D veins', () => {
+  it('bundles lightweight Three.js 3D overlay with true auto-sleep, MutationObserver, and no click-dragon', () => {
     const bundlePath = path.resolve(process.cwd(), 'overlay', 'kintsugi-3d-overlay.js');
     const code = fs.readFileSync(bundlePath, 'utf8');
     expect(code).not.toContain('kintsugi-replica-canvas');
     expect(code).not.toContain('mousedown');
     expect(code).toContain('MutationObserver');
+    expect(code).toContain('cancelAnimationFrame');
     expect(code).toContain('.monaco-sash.vertical');
     expect(code).toContain('.monaco-sash.horizontal');
     expect(code).toContain('--vscode-tab-activeBorderTop');
     expect(code).toContain('wheel');
+  });
+
+  it('upgrades legacy unversioned overlay blocks cleanly and supports css-only mode', () => {
+    const legacyHtml = [
+      '<html><body>',
+      '<!-- KINTSUGI-OVERLAY-START -->',
+      '<script src="./kintsugi-3d-overlay.js"></script>',
+      '<!-- KINTSUGI-OVERLAY-END -->',
+      '</body></html>',
+    ].join('\n');
+
+    expect(detectInstalledOverlay(legacyHtml)).toEqual({ version: null, mode: '3d-webgl' });
+
+    const upgraded3d = injectKintsugiBlock(legacyHtml, '2.4.0', '3d-webgl');
+    expect(detectInstalledOverlay(upgraded3d)).toEqual({ version: '2.4.0', mode: '3d-webgl' });
+    expect(upgraded3d).toContain('kintsugi-3d-overlay.js?v=2.4.0');
+    expect(upgraded3d.match(/KINTSUGI-OVERLAY-START/g)?.length).toBe(1);
+
+    const cssOnly = injectKintsugiBlock(upgraded3d, '2.4.0', 'css-only');
+    expect(detectInstalledOverlay(cssOnly)).toEqual({ version: '2.4.0', mode: 'css-only' });
+    expect(cssOnly).toContain('kintsugi-overlay.css?v=2.4.0');
+    expect(cssOnly).not.toContain('kintsugi-3d-overlay.js');
+
+    const cleaned = stripKintsugiBlock(cssOnly);
+    expect(detectInstalledOverlay(cleaned)).toBeNull();
+    expect(cleaned).not.toContain('kintsugi');
   });
 
   it('pauses 3D Forge Webview GPU rendering when hidden', () => {

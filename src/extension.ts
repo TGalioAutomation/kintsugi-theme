@@ -2,7 +2,11 @@ import * as vscode from 'vscode';
 import { GoldSpineController } from './goldSpineController';
 import { FractureWeldController, TelemetryStats } from './fractureWeldController';
 import { ForgeWebviewPanel } from './forgeWebviewPanel';
-import { disableWorkbenchOverlay, enableWorkbenchOverlay } from './workbenchOverlay';
+import {
+  disableWorkbenchOverlay,
+  enableWorkbenchOverlay,
+  syncInstalledOverlayIfPresent,
+} from './workbenchOverlay';
 import {
   isKnownKintsugiTheme,
   KINTSUGI_THEME_PROFILES,
@@ -21,6 +25,7 @@ function isKintsugiThemeActive(): boolean {
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  const extVersion = (context.extension.packageJSON as { version?: string })?.version ?? '2.4.0';
   const goldSpine = new GoldSpineController(context.extensionPath);
   const fractureWeld = new FractureWeldController(context.extensionPath);
   const forgePanel = new ForgeWebviewPanel(context.extensionPath);
@@ -191,7 +196,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
 
     vscode.commands.registerCommand('kintsugi.enableWorkbenchOverlay', async () => {
-      await enableWorkbenchOverlay(context.extensionPath);
+      await enableWorkbenchOverlay(context.extensionPath, extVersion);
     }),
 
     vscode.commands.registerCommand('kintsugi.disableWorkbenchOverlay', async () => {
@@ -311,6 +316,8 @@ export function activate(context: vscode.ExtensionContext): void {
   syncConfiguration();
   goldSpine.scheduleRefresh(vscode.window.activeTextEditor);
   fractureWeld.refreshAllVisibleEditors();
+  // Auto-refresh stale copied overlay assets if the user previously enabled Overlay
+  void syncInstalledOverlayIfPresent(context.extensionPath, extVersion);
 }
 
 export function deactivate(): void {
